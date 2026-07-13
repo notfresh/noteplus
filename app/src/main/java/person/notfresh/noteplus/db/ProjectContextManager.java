@@ -50,15 +50,9 @@ public class ProjectContextManager {
         // 确保默认项目在项目列表中
         addProjectToList(defaultProject);
         
-        // 如果当前项目不是默认项目，且应用刚启动，则切换到默认项目
+        // 始终使用保存的当前项目，因为用户可能已经手动切换到非默认项目
         String savedCurrentProject = preferences.getString(KEY_CURRENT_PROJECT, DEFAULT_PROJECT);
-        if (savedCurrentProject.equals(defaultProject)) {
-            currentProjectName = savedCurrentProject;
-        } else {
-            // 应用启动时，自动切换到默认项目
-            currentProjectName = defaultProject;
-            preferences.edit().putString(KEY_CURRENT_PROJECT, defaultProject).apply();
-        }
+        currentProjectName = savedCurrentProject;
         
         // 确保当前项目也在项目列表中
         addProjectToList(currentProjectName);

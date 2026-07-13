@@ -411,10 +411,39 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     @Override
     protected void onResume() {
         super.onResume();
-        
+
         // 检查是否错过了提醒
         if (ReminderScheduler.isReminderEnabled(this)) {
             ReminderScheduler.checkMissedReminder(this);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        // 保存当前项目名称，以便在配置变化后恢复
+        if (projectManager != null) {
+            outState.putString("current_project", projectManager.getCurrentProject());
+        }
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        // 恢复项目上下文
+        String savedProject = savedInstanceState.getString("current_project");
+        if (savedProject != null && projectManager != null) {
+            String currentProject = projectManager.getCurrentProject();
+            if (!savedProject.equals(currentProject)) {
+                projectManager.switchToProject(savedProject);
+                // 重新获取数据库Helper
+                dbHelper = projectManager.getCurrentDbHelper();
+                updateTitle();
+                // 重新加载笔记列表
+                if (noteListManager != null) {
+                    noteListManager.loadNotes();
+                }
+            }
         }
     }
 
@@ -699,6 +728,23 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     private void addTagToAvailableSection(long tagId, String tagName, String tagColor,
                                           FlexboxLayout availableContainer, FlexboxLayout currentContainer, Set<Long> selectedTagIds) {
         LinearLayout tagLayout = createTagView(tagId, tagName, tagColor, false);
+
+        // 长按删除标签（带确认）
+        final long capturedTagId = tagId;
+        final String capturedTagName = tagName;
+        final LinearLayout capturedLayout = tagLayout;
+        tagLayout.setOnLongClickListener(v -> {
+            new AlertDialog.Builder(this)
+                .setTitle("删除标签")
+                .setMessage("确定要删除标签 \"" + capturedTagName + "\" 吗？此操作不可恢复。")
+                .setPositiveButton("删除", (dialog, which) -> {
+                    dbHelper.deleteTag(capturedTagId);
+                    availableContainer.removeView(capturedLayout);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+            return true;
+        });
 
         // 点击标签：添加到已选中，移入当前区
         tagLayout.setOnClickListener(v -> {
@@ -1206,7 +1252,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             menu.findItem(R.id.action_settings).setVisible(false);
             menu.findItem(R.id.action_export).setVisible(false);
             menu.findItem(R.id.action_import).setVisible(false);
-            menu.findItem(R.id.action_recycle_bin).setVisible(false);
         } else {
             // 非多选模式下隐藏移动和取消多选菜单项
             if (moveToProjectMenuItem != null) {
@@ -1223,7 +1268,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             menu.findItem(R.id.action_settings).setVisible(true);
             menu.findItem(R.id.action_export).setVisible(true);
             menu.findItem(R.id.action_import).setVisible(true);
-            menu.findItem(R.id.action_recycle_bin).setVisible(true);
         }
         
         // 延迟设置项目切换按钮的长按监听（确保 View 已创建）
@@ -1403,9 +1447,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         } else if (id == R.id.action_import) {
             showImportDialog();
             return true;
-        } else if (id == R.id.action_recycle_bin) {
-            showRecycleBinDialog();
-            return true;
         } else if (id == R.id.action_settings) {
             showSettingsDialog();
             return true;
@@ -1513,8 +1554,8 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         builder.setTitle("项目管理");
         
         // 创建一个带图标的列表项
-        String[] options = new String[]{"创建新项目", "重命名项目", "删除项目", "设置默认项目", "项目排序", "回收站"};
-        
+        String[] options = new String[]{"创建新项目", "重命名项目", "删除项目", "设置默认项目", "项目排序"};
+
         builder.setItems(options, (dialog, which) -> {
             switch (which) {
                 case 0: // 创建新项目
@@ -1531,9 +1572,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                     break;
                 case 4: // 项目排序
                     showProjectOrderDialog();
-                    break;
-                case 5: // 回收站
-                    showRecycleBinDialog();
                     break;
             }
         });
@@ -2957,6 +2995,11 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         String globalFoldLength = dbHelper.getSetting(NoteDbHelper.KEY_GLOBAL_FOLD_DISPLAY_LENGTH, "300");
         editTextFoldLength.setText(globalFoldLength);
 
+        // 删除功能开关
+        Switch switchDeleteEnabled = settingsView.findViewById(R.id.switchDeleteEnabled);
+        String deleteEnabled = dbHelper.getSetting(NoteDbHelper.KEY_DELETE_ENABLED, "false");
+        switchDeleteEnabled.setChecked("true".equals(deleteEnabled));
+
         // 关于按钮
         Button buttonAbout = settingsView.findViewById(R.id.buttonAbout);
         buttonAbout.setOnClickListener(v -> showAboutDialog());
@@ -2980,6 +3023,9 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             if (!foldLength.isEmpty()) {
                 dbHelper.saveSetting(NoteDbHelper.KEY_GLOBAL_FOLD_DISPLAY_LENGTH, foldLength);
             }
+
+            // 保存删除功能开关
+            dbHelper.saveSetting(NoteDbHelper.KEY_DELETE_ENABLED, String.valueOf(switchDeleteEnabled.isChecked()));
 
             Toast.makeText(this, "全局设置已保存", Toast.LENGTH_SHORT).show();
         });

@@ -58,12 +58,6 @@
         android:icon="@drawable/ic_import"
         app:showAsAction="ifRoom" />
 
-    <item
-        android:id="@+id/action_recycle_bin"
-        android:title="回收站"
-        android:icon="@drawable/ic_recycle"
-        app:showAsAction="ifRoom" />
-
     <!-- 溢出菜单中的菜单项 -->
     <item
         android:id="@+id/action_settings"

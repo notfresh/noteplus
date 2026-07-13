@@ -89,6 +89,9 @@ public class NoteDbHelper extends SQLiteOpenHelper {
     public static final String KEY_GLOBAL_TIME_DESC_ORDER = "global_time_desc_order";
     public static final String KEY_GLOBAL_FOLD_DISPLAY_LENGTH = "global_fold_display_length";
 
+    // 删除功能开关
+    public static final String KEY_DELETE_ENABLED = "delete_enabled";
+
     // 搜索索引版本（与数据库版本独立）
     public static final int SEARCH_INDEX_VERSION = 3;
     public static final String PREF_SEARCH_INDEX_VERSION = "search_search_index_version";
@@ -501,6 +504,14 @@ public class NoteDbHelper extends SQLiteOpenHelper {
         return db.delete(TABLE_NOTE_TAGS,
                 COLUMN_RECORD_ID + " = ? AND " + COLUMN_TAG_ID + " = ?",
                 new String[]{String.valueOf(noteId), String.valueOf(tagId)});
+    }
+
+    public int deleteTag(long tagId) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        // First delete all note-tag associations
+        db.delete(TABLE_NOTE_TAGS, COLUMN_TAG_ID + " = ?", new String[]{String.valueOf(tagId)});
+        // Then delete the tag itself
+        return db.delete(TABLE_TAGS, COLUMN_TAG_ID + " = ?", new String[]{String.valueOf(tagId)});
     }
 
     public long saveTimeRange(long noteId, long startTime, long endTime) {

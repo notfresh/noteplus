@@ -2218,34 +2218,51 @@ public class NoteListManager {
         
         // 检查当前置顶状态
         boolean isPinned = dbHelper.isNotePinned(noteId);
-        String[] options = {"复制到剪切板", "编辑", "追加内容", isPinned ? "取消置顶" : "置顶", "转为评论", "移动到...", "归档", "删除"};
-        
+
+        boolean deleteEnabled = dbHelper != null
+            && "true".equals(dbHelper.getSetting(NoteDbHelper.KEY_DELETE_ENABLED, "false"));
+
+        List<String> optionList = new ArrayList<>();
+        optionList.add("复制到剪切板");
+        optionList.add("编辑");
+        optionList.add("追加内容");
+        optionList.add(isPinned ? "取消置顶" : "置顶");
+        optionList.add("转为评论");
+        optionList.add("移动到...");
+        optionList.add("归档");
+        if (deleteEnabled) {
+            optionList.add("删除");
+        }
+        String[] options = optionList.toArray(new String[0]);
+
         builder.setItems(options, (dialog, which) -> {
-            switch (which) {
-                case 0: // 复制到剪切板
+            String selected = options[which];
+            switch (selected) {
+                case "复制到剪切板":
                     copyToClipboard(noteId);
                     break;
-                case 1: // 编辑
+                case "编辑":
                     showEditNoteDialog(noteId);
                     break;
-                case 2: // 添加追加（新增）
+                case "追加内容":
                     showAddCommentDialog(noteId, null);
                     break;
-                case 3: // 置顶/取消置顶
+                case "置顶":
+                case "取消置顶":
                     togglePinNote(noteId);
                     break;
-                case 4: // 合并到...
+                case "转为评论":
                     showMergeToDialog(noteId);
                     break;
-                case 5: // 移动到...
+                case "移动到...":
                     if (callback != null) {
                         callback.onRequestMoveToProject(noteId);
                     }
                     break;
-                case 6: // 归档
+                case "归档":
                     showArchiveConfirmDialog(noteId);
                     break;
-                case 7: // 删除
+                case "删除":
                     showDeleteConfirmDialog(noteId);
                     break;
             }
@@ -3149,6 +3166,24 @@ public class NoteListManager {
 
                 tagLayout.addView(colorView);
                 tagLayout.addView(tagText);
+
+                // 长按删除标签（带确认）
+                final long capturedTagIdForDelete = tagId;
+                final String capturedTagNameForDelete = tagName;
+                final LinearLayout capturedTagLayout = tagLayout;
+                tagLayout.setOnLongClickListener(v -> {
+                    new AlertDialog.Builder(context)
+                        .setTitle("删除标签")
+                        .setMessage("确定要删除标签 \"" + capturedTagNameForDelete + "\" 吗？此操作不可恢复。")
+                        .setPositiveButton("删除", (d, which) -> {
+                            dbHelper.deleteTag(capturedTagIdForDelete);
+                            allTagsContainer.removeView(capturedTagLayout);
+                            refreshNoteView(noteId);
+                        })
+                        .setNegativeButton("取消", null)
+                        .show();
+                    return true;
+                });
 
                 tagLayout.setOnClickListener(v -> {
                     dbHelper.linkNoteToTag(noteId, tagId);
