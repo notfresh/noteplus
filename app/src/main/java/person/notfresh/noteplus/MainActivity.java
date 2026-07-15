@@ -1234,7 +1234,16 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         MenuItem moveToProjectMenuItem = menu.findItem(R.id.action_move_to_project);
         MenuItem cancelMultiSelectMenuItem = menu.findItem(R.id.action_cancel_multi_select);
         MenuItem mergeNotesMenuItem = menu.findItem(R.id.action_merge_notes);
-        
+
+        // 设置 Timeline 按钮的长按监听
+        MenuItem timelineMenuItem = menu.findItem(R.id.action_timeline);
+        if (timelineMenuItem != null) {
+            timelineMenuItem.setOnMenuItemLongClickListener(item -> {
+                showStatisticsDialog();
+                return true;
+            });
+        }
+
         // 根据多选模式设置菜单项可见性
         if (isMultiSelectMode) {
             // 多选模式下显示移动和取消多选菜单项
@@ -1466,11 +1475,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             exitMultiSelectMode();
             return true;
         } else if (id == R.id.action_timeline) {
-            MenuItem item = menu.findItem(R.id.action_timeline);
-            item.setOnMenuItemLongClickListener(item -> {
-                showStatisticsDialog();
-                return true;
-            });
             showTimelineDialog();
             return true;
         } else if (id == R.id.action_jump_to_date_in_project || id == R.id.action_jump_to_date) {
