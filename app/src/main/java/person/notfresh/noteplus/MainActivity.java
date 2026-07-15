@@ -4964,8 +4964,12 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                                     tagChip.setTextSize(11);
                                     tagChip.setCloseIconVisible(false);
                                     tagChip.setClickable(false);
+                                    tagChip.setFocusable(false);
+                                    tagChip.setFocusableInTouchMode(false);
                                     tagChip.setChipCornerRadius(0f);
                                     tagChip.setChipStrokeWidth(0f);
+                                    // 使用透明ripple避免影响点击
+                                    tagChip.setRippleColor(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
 
                                     try {
                                         int color = Color.parseColor(tagColor);
