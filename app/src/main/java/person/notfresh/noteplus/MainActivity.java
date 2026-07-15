@@ -1238,10 +1238,20 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         // 设置 Timeline 按钮的长按监听
         MenuItem timelineMenuItem = menu.findItem(R.id.action_timeline);
         if (timelineMenuItem != null) {
-            timelineMenuItem.setOnMenuItemLongClickListener(item -> {
+            // 创建一个自定义的 ImageView 作为 ActionView
+            ImageView actionView = new ImageView(this);
+            actionView.setImageResource(R.drawable.ic_timeline);
+            actionView.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            actionView.setPadding(16, 8, 16, 8);
+
+            actionView.setOnLongClickListener(v -> {
                 showStatisticsDialog();
                 return true;
             });
+
+            timelineMenuItem.setActionView(actionView);
         }
 
         // 根据多选模式设置菜单项可见性
