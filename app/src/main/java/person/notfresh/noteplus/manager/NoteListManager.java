@@ -28,6 +28,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ImageButton;
 import android.view.inputmethod.InputMethodManager;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import android.view.WindowManager;
 import android.widget.Button;
 import androidx.core.content.FileProvider;
@@ -612,22 +614,44 @@ public class NoteListManager {
         if (callback == null) {
             return;
         }
-        
+
         NoteDbHelper dbHelper = callback.getDbHelper();
         Context context = callback.getContext();
         if (dbHelper == null || context == null) {
             return;
         }
-        
-        // 从数据库获取笔记内容
-        String noteContent = getNoteContentById(noteId);
-        
+
+        // 从数据库获取笔记内容和时间戳
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        Cursor cursor = db.query(
+            NoteDbHelper.TABLE_NOTES,
+            new String[]{NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_TIMESTAMP},
+            NoteDbHelper.COLUMN_ID + "=?",
+            new String[]{String.valueOf(noteId)},
+            null, null, null
+        );
+
+        String noteContent = null;
+        long timestamp = 0;
+        if (cursor != null && cursor.moveToFirst()) {
+            noteContent = cursor.getString(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
+            timestamp = cursor.getLong(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_TIMESTAMP));
+            cursor.close();
+        }
+
         if (noteContent != null && !noteContent.trim().isEmpty()) {
+            // 格式化时间戳
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA);
+            String formattedTime = "[" + sdf.format(new Date(timestamp)) + "]";
+
+            // 拼接时间戳和笔记内容
+            String clipText = formattedTime + "\n" + noteContent;
+
             // 获取剪切板管理器
             ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-            ClipData clip = ClipData.newPlainText("笔记内容", noteContent);
+            ClipData clip = ClipData.newPlainText("笔记内容", clipText);
             clipboard.setPrimaryClip(clip);
-            
+
             // 显示成功提示
             Toast.makeText(context, "已复制到剪切板", Toast.LENGTH_SHORT).show();
         } else {
@@ -1538,9 +1562,9 @@ public class NoteListManager {
         });
         actionLayout.addView(addCommentButton);
 
-        // 添加"标签"按钮
+        // 添加"编辑标签"按钮
         TextView tagButton = new TextView(context);
-        tagButton.setText("标签");
+        tagButton.setText("编辑标签");
         tagButton.setTextColor(0xFF4CAF50); // 绿色，与追加内容按钮区分
         tagButton.setTextSize(14);
         LinearLayout.LayoutParams tagButtonParams = new LinearLayout.LayoutParams(
@@ -1622,8 +1646,8 @@ public class NoteListManager {
     private void updateExpandCollapseButton(LinearLayout container, boolean isExpanded) {
         int actionLayoutIndex = 0;
         LinearLayout actionLayout = (LinearLayout) container.getChildAt(actionLayoutIndex);
-        if (actionLayout != null && actionLayout.getChildCount() > 1) {
-            TextView expandCollapseText = (TextView) actionLayout.getChildAt(1);
+        if (actionLayout != null && actionLayout.getChildCount() > 2) {
+            TextView expandCollapseText = (TextView) actionLayout.getChildAt(2); // index 2 是展开/折叠按钮
             if (expandCollapseText != null) {
                 expandCollapseText.setText(isExpanded ? "收起追加" : "展开追加");
             }
@@ -2050,29 +2074,35 @@ public class NoteListManager {
         contentEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         layout.addView(contentEdit);
         
-        // 可选：花费输入
-        EditText costEdit = new EditText(context);
-        costEdit.setHint("花费金额（可选）");
-        costEdit.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        layout.addView(costEdit);
-        
+        // 可选：花费输入（仅在项目配置显示花费时显示）
+        final boolean showCost = callback != null && callback.getShowCost();
+        final EditText[] costEditHolder = new EditText[1];
+        if (showCost) {
+            costEditHolder[0] = new EditText(context);
+            costEditHolder[0].setHint("花费金额（可选）");
+            costEditHolder[0].setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            layout.addView(costEditHolder[0]);
+        }
+
         builder.setView(layout);
-        
+
         builder.setPositiveButton("添加", (dialog, which) -> {
             String content = contentEdit.getText().toString().trim();
             if (content.isEmpty()) {
                 Toast.makeText(context, "请输入内容", Toast.LENGTH_SHORT).show();
                 return;
             }
-            
+
             double cost = 0.0;
-            String costText = costEdit.getText().toString().trim();
-            if (!costText.isEmpty()) {
-                try {
-                    cost = Double.parseDouble(costText);
-                } catch (NumberFormatException e) {
-                    Toast.makeText(context, "花费金额格式不正确", Toast.LENGTH_SHORT).show();
-                    return;
+            if (showCost && costEditHolder[0] != null) {
+                String costText = costEditHolder[0].getText().toString().trim();
+                if (!costText.isEmpty()) {
+                    try {
+                        cost = Double.parseDouble(costText);
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(context, "花费金额格式不正确", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                 }
             }
             
@@ -2090,9 +2120,18 @@ public class NoteListManager {
         });
         
         builder.setNegativeButton("取消", null);
-        builder.show();
+        AlertDialog dialog = builder.show();
+
+        // 立即获得焦点并打开输入法
+        contentEdit.requestFocus();
+        contentEdit.postDelayed(() -> {
+            InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(contentEdit, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }, 200);
     }
-    
+
     /**
      * 显示评论选项菜单
      * 从 MainActivity.showCommentOptionsMenu() 迁移
@@ -2464,7 +2503,7 @@ public class NoteListManager {
             TextView itemTypeText = view.findViewById(R.id.timelineItemType);
             TextView timeText = view.findViewById(R.id.timelineTime);
             TextView contentText = view.findViewById(R.id.timelineContent);
-            LinearLayout tagsContainer = view.findViewById(R.id.timelineTagsContainer);
+            ChipGroup tagsContainer = view.findViewById(R.id.timelineTagsContainer);
             
             // 设置项目名称
             String projectName = note.getProjectName();
@@ -2506,32 +2545,37 @@ public class NoteListManager {
                                 tagsCursor.getColumnIndex(NoteDbHelper.COLUMN_TAG_NAME));
                             @SuppressLint("Range") String tagColor = tagsCursor.getString(
                                 tagsCursor.getColumnIndex(NoteDbHelper.COLUMN_TAG_COLOR));
-                            
-                            // 创建标签 TextView
-                            TextView tagView = new TextView(context);
-                            tagView.setText(tagName);
-                            tagView.setPadding(
-                                DisplayUtil.dpToPx(context, 6), 
-                                DisplayUtil.dpToPx(context, 2), 
-                                DisplayUtil.dpToPx(context, 6), 
-                                DisplayUtil.dpToPx(context, 2)
-                            );
-                            tagView.setTextColor(Color.WHITE);
-                            tagView.setTextSize(11);
-                            
+
+                            // 创建标签 Chip
+                            Chip tagChip = new Chip(context);
+                            tagChip.setText(tagName);
+                            tagChip.setTextSize(11);
+                            tagChip.setCloseIconVisible(false);
+                            tagChip.setClickable(false);
+                            tagChip.setFocusable(false);
+                            tagChip.setFocusableInTouchMode(false);
+                            tagChip.setChipCornerRadius(0f);
+                            tagChip.setChipStrokeWidth(0f);
+                            tagChip.setRippleColor(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
+
                             try {
-                                tagView.setBackgroundColor(Color.parseColor(tagColor));
+                                int color = Color.parseColor(tagColor);
+                                tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(color));
+                                // 根据背景颜色亮度选择文本颜色
+                                boolean isDark = isColorDark(color);
+                                tagChip.setTextColor(isDark ? Color.WHITE : Color.BLACK);
                             } catch (Exception e) {
-                                tagView.setBackgroundColor(Color.GRAY);
+                                tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.LTGRAY));
+                                tagChip.setTextColor(Color.BLACK);
                             }
-                            
-                            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.WRAP_CONTENT,
-                                LinearLayout.LayoutParams.WRAP_CONTENT);
+
+                            ChipGroup.LayoutParams params = new ChipGroup.LayoutParams(
+                                ChipGroup.LayoutParams.WRAP_CONTENT,
+                                ChipGroup.LayoutParams.WRAP_CONTENT);
                             params.setMargins(0, 0, DisplayUtil.dpToPx(context, 4), 0);
-                            tagView.setLayoutParams(params);
-                            
-                            tagsContainer.addView(tagView);
+                            tagChip.setLayoutParams(params);
+
+                            tagsContainer.addView(tagChip);
                         }
                     } else {
                         tagsContainer.setVisibility(View.GONE);
@@ -3477,6 +3521,14 @@ public class NoteListManager {
             e.printStackTrace();
         }
         return false;
+    }
+
+    /**
+     * 判断颜色是否为深色（用于根据背景色选择文字颜色）
+     */
+    private boolean isColorDark(int color) {
+        double darkness = 1 - (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255;
+        return darkness >= 0.5;
     }
 }
 
