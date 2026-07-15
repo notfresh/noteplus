@@ -4978,7 +4978,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                                     ChipGroup.LayoutParams params = new ChipGroup.LayoutParams(
                                         ChipGroup.LayoutParams.WRAP_CONTENT,
                                         ChipGroup.LayoutParams.WRAP_CONTENT);
-                                    params.setMargins(0, 0, DisplayUtil.dpToPx(MainActivity.this, 4), 0);
                                     tagChip.setLayoutParams(params);
 
                                     tagsContainer.addView(tagChip);
