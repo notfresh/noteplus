@@ -3489,11 +3489,46 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
      * 显示最近24小时统计弹窗
      */
     private void showStatisticsDialog() {
-        // 计算统计数据（直接查询当前数据库，因为每个项目有独立的数据库）
-        int notesCount = dbHelper.getNotesCountInLast24Hours();
-        int commentsCount = dbHelper.getCommentsCountInLast24Hours();
-        int totalLength = dbHelper.getTotalContentLengthInLast24Hours();
-        List<String> tags = dbHelper.getTagsForNotesInLast24Hours();
+        // 获取统计范围设置
+        String scope = dbHelper.getSetting(NoteDbHelper.KEY_STATISTICS_SCOPE, NoteDbHelper.SCOPE_PROJECT);
+        boolean isAllProjects = scope.equals(NoteDbHelper.SCOPE_ALL);
+
+        // 计算统计数据
+        int notesCount = 0;
+        int commentsCount = 0;
+        int totalLength = 0;
+        Set<String> allTags = new HashSet<>();
+
+        if (isAllProjects) {
+            // 遍历所有项目数据库
+            List<String> projects = projectManager.getProjectList();
+            List<String> recycledProjects = projectManager.getRecycledProjects();
+
+            for (String projectName : projects) {
+                // 跳过回收站中的项目
+                if (recycledProjects.contains(projectName)) {
+                    continue;
+                }
+                try {
+                    NoteDbHelper projectDbHelper = projectManager.getDbHelperForProject(projectName);
+                    if (projectDbHelper == null) {
+                        continue;
+                    }
+                    notesCount += projectDbHelper.getNotesCountInLast24Hours();
+                    commentsCount += projectDbHelper.getCommentsCountInLast24Hours();
+                    totalLength += projectDbHelper.getTotalContentLengthInLast24Hours();
+                    allTags.addAll(projectDbHelper.getTagsForNotesInLast24Hours());
+                } catch (Exception e) {
+                    android.util.Log.e("Statistics", "Error loading stats for project: " + projectName, e);
+                }
+            }
+        } else {
+            // 只查询当前项目
+            notesCount = dbHelper.getNotesCountInLast24Hours();
+            commentsCount = dbHelper.getCommentsCountInLast24Hours();
+            totalLength = dbHelper.getTotalContentLengthInLast24Hours();
+            allTags.addAll(dbHelper.getTagsForNotesInLast24Hours());
+        }
 
         // 构建显示文本
         StringBuilder sb = new StringBuilder();
@@ -3501,10 +3536,12 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         sb.append("追加数：").append(commentsCount).append(" 条\n");
         sb.append("字数：").append(totalLength).append(" 字\n\n");
         sb.append("标签（按新增关联时间）：\n");
-        if (tags.isEmpty()) {
+        if (allTags.isEmpty()) {
             sb.append("无");
         } else {
-            for (String tag : tags) {
+            List<String> sortedTags = new ArrayList<>(allTags);
+            Collections.sort(sortedTags);
+            for (String tag : sortedTags) {
                 sb.append("• ").append(tag).append("\n");
             }
         }
