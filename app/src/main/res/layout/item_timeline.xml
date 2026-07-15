@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -64,15 +65,14 @@
         android:lineSpacingExtra="2dp" />
 
     <!-- 标签显示（如果有） -->
-    <LinearLayout
+    <com.google.android.material.chip.ChipGroup
         android:id="@+id/timelineTagsContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
         android:layout_marginTop="8dp"
-        android:visibility="gone">
+        android:visibility="gone"
+        app:singleLine="false" />
 
-        <!-- 标签将通过代码动态添加 -->
-    </LinearLayout>
+
 
 </LinearLayout>

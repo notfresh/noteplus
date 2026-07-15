@@ -4893,7 +4893,7 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             TextView itemTypeText = view.findViewById(R.id.timelineItemType);
             TextView timeText = view.findViewById(R.id.timelineTime);
             TextView contentText = view.findViewById(R.id.timelineContent);
-            LinearLayout tagsContainer = view.findViewById(R.id.timelineTagsContainer);
+            ChipGroup tagsContainer = view.findViewById(R.id.timelineTagsContainer);
             
             // 设置项目名称
             String projectName = comment.getProjectName();
@@ -4957,27 +4957,29 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                                         tagsCursor.getColumnIndex(NoteDbHelper.COLUMN_TAG_NAME));
                                     @SuppressLint("Range") String tagColor = tagsCursor.getString(
                                         tagsCursor.getColumnIndex(NoteDbHelper.COLUMN_TAG_COLOR));
-                                    
-                                    // 创建标签 TextView
-                                    TextView tagView = new TextView(MainActivity.this);
-                                    tagView.setText(tagName);
-                                    tagView.setPadding(DisplayUtil.dpToPx(MainActivity.this, 6), DisplayUtil.dpToPx(MainActivity.this, 2), DisplayUtil.dpToPx(MainActivity.this, 6), DisplayUtil.dpToPx(MainActivity.this, 2));
-                                    tagView.setTextColor(Color.WHITE);
-                                    tagView.setTextSize(11);
-                                    
+
+                                    // 创建标签 Chip
+                                    Chip tagChip = new Chip(MainActivity.this);
+                                    tagChip.setText(tagName);
+                                    tagChip.setTextColor(Color.WHITE);
+                                    tagChip.setTextSize(11);
+                                    tagChip.setChipMinHeight(0);
+                                    tagChip.setMinHeight(0);
+                                    tagChip.setPadding(DisplayUtil.dpToPx(MainActivity.this, 6), DisplayUtil.dpToPx(MainActivity.this, 2), DisplayUtil.dpToPx(MainActivity.this, 6), DisplayUtil.dpToPx(MainActivity.this, 2));
+
                                     try {
-                                        tagView.setBackgroundColor(Color.parseColor(tagColor));
+                                        tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.parseColor(tagColor)));
                                     } catch (Exception e) {
-                                        tagView.setBackgroundColor(Color.GRAY);
+                                        tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.GRAY));
                                     }
-                                    
-                                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                                        LinearLayout.LayoutParams.WRAP_CONTENT);
+
+                                    ChipGroup.LayoutParams params = new ChipGroup.LayoutParams(
+                                        ChipGroup.LayoutParams.WRAP_CONTENT,
+                                        ChipGroup.LayoutParams.WRAP_CONTENT);
                                     params.setMargins(0, 0, DisplayUtil.dpToPx(MainActivity.this, 4), 0);
-                                    tagView.setLayoutParams(params);
-                                    
-                                    tagsContainer.addView(tagView);
+                                    tagChip.setLayoutParams(params);
+
+                                    tagsContainer.addView(tagChip);
                                 }
                             } else {
                                 tagsContainer.setVisibility(View.GONE);
