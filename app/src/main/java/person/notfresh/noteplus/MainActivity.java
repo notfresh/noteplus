@@ -1466,6 +1466,11 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             exitMultiSelectMode();
             return true;
         } else if (id == R.id.action_timeline) {
+            MenuItem item = menu.findItem(R.id.action_timeline);
+            item.setOnMenuItemLongClickListener(item -> {
+                showStatisticsDialog();
+                return true;
+            });
             showTimelineDialog();
             return true;
         } else if (id == R.id.action_jump_to_date_in_project || id == R.id.action_jump_to_date) {
@@ -3478,6 +3483,37 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                 (int) (getResources().getDisplayMetrics().heightPixels * 0.8)
             );
         }
+    }
+
+    /**
+     * 显示最近24小时统计弹窗
+     */
+    private void showStatisticsDialog() {
+        // 计算统计数据（直接查询当前数据库，因为每个项目有独立的数据库）
+        int notesCount = dbHelper.getNotesCountInLast24Hours();
+        int commentsCount = dbHelper.getCommentsCountInLast24Hours();
+        int totalLength = dbHelper.getTotalContentLengthInLast24Hours();
+        List<String> tags = dbHelper.getTagsForNotesInLast24Hours();
+
+        // 构建显示文本
+        StringBuilder sb = new StringBuilder();
+        sb.append("笔记数：").append(notesCount).append(" 条\n");
+        sb.append("追加数：").append(commentsCount).append(" 条\n");
+        sb.append("字数：").append(totalLength).append(" 字\n\n");
+        sb.append("标签（按新增关联时间）：\n");
+        if (tags.isEmpty()) {
+            sb.append("无");
+        } else {
+            for (String tag : tags) {
+                sb.append("• ").append(tag).append("\n");
+            }
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("最近24小时统计");
+        builder.setMessage(sb.toString());
+        builder.setPositiveButton("关闭", null);
+        builder.show();
     }
 
     /**
