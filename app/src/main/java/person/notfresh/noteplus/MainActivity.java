@@ -1251,6 +1251,9 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                 return true;
             });
 
+            // 普通点击也要能打开 Timeline
+            actionView.setOnClickListener(v -> showTimelineDialog());
+
             timelineMenuItem.setActionView(actionView);
         }
 
