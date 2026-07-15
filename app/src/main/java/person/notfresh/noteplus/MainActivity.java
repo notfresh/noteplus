@@ -4958,19 +4958,21 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                                     @SuppressLint("Range") String tagColor = tagsCursor.getString(
                                         tagsCursor.getColumnIndex(NoteDbHelper.COLUMN_TAG_COLOR));
 
-                                    // 创建标签 Chip
+                                    // 创建标签 Chip（样式与主页一致）
                                     Chip tagChip = new Chip(MainActivity.this);
                                     tagChip.setText(tagName);
-                                    tagChip.setTextColor(Color.WHITE);
-                                    tagChip.setTextSize(11);
-                                    tagChip.setChipMinHeight(0);
-                                    tagChip.setMinHeight(0);
-                                    tagChip.setPadding(DisplayUtil.dpToPx(MainActivity.this, 6), DisplayUtil.dpToPx(MainActivity.this, 2), DisplayUtil.dpToPx(MainActivity.this, 6), DisplayUtil.dpToPx(MainActivity.this, 2));
+                                    tagChip.setCloseIconVisible(false);
+                                    tagChip.setClickable(false);
 
                                     try {
-                                        tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.parseColor(tagColor)));
+                                        int color = Color.parseColor(tagColor);
+                                        tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(color));
+                                        // 根据背景颜色亮度选择文本颜色
+                                        boolean isDark = isDarkColor(color);
+                                        tagChip.setTextColor(isDark ? Color.WHITE : Color.BLACK);
                                     } catch (Exception e) {
-                                        tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.GRAY));
+                                        tagChip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.LTGRAY));
+                                        tagChip.setTextColor(Color.BLACK);
                                     }
 
                                     ChipGroup.LayoutParams params = new ChipGroup.LayoutParams(
