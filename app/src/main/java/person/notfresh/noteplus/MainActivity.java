@@ -4958,11 +4958,14 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                                     @SuppressLint("Range") String tagColor = tagsCursor.getString(
                                         tagsCursor.getColumnIndex(NoteDbHelper.COLUMN_TAG_COLOR));
 
-                                    // 创建标签 Chip（样式与主页一致）
+                                    // 创建标签 Chip（Timeline 样式：小字号、无圆角、低边距）
                                     Chip tagChip = new Chip(MainActivity.this);
                                     tagChip.setText(tagName);
+                                    tagChip.setTextSize(11);
                                     tagChip.setCloseIconVisible(false);
                                     tagChip.setClickable(false);
+                                    tagChip.setChipCornerRadius(0f);
+                                    tagChip.setChipStrokeWidth(0f);
 
                                     try {
                                         int color = Color.parseColor(tagColor);
@@ -4978,6 +4981,7 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                                     ChipGroup.LayoutParams params = new ChipGroup.LayoutParams(
                                         ChipGroup.LayoutParams.WRAP_CONTENT,
                                         ChipGroup.LayoutParams.WRAP_CONTENT);
+                                    params.setMargins(0, 0, DisplayUtil.dpToPx(MainActivity.this, 4), 0);
                                     tagChip.setLayoutParams(params);
 
                                     tagsContainer.addView(tagChip);
