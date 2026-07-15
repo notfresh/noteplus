@@ -3000,6 +3000,17 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         String deleteEnabled = dbHelper.getSetting(NoteDbHelper.KEY_DELETE_ENABLED, "false");
         switchDeleteEnabled.setChecked("true".equals(deleteEnabled));
 
+        // 统计范围下拉框
+        Spinner spinnerStatisticsScope = settingsView.findViewById(R.id.spinnerStatisticsScope);
+        String[] scopeOptions = {"当前项目", "全部项目"};
+        ArrayAdapter<String> scopeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, scopeOptions);
+        spinnerStatisticsScope.setAdapter(scopeAdapter);
+
+        // 加载当前设置
+        String currentScope = dbHelper.getSetting(NoteDbHelper.KEY_STATISTICS_SCOPE, NoteDbHelper.SCOPE_PROJECT);
+        int scopeIndex = currentScope.equals(NoteDbHelper.SCOPE_ALL) ? 1 : 0;
+        spinnerStatisticsScope.setSelection(scopeIndex);
+
         // 关于按钮
         Button buttonAbout = settingsView.findViewById(R.id.buttonAbout);
         buttonAbout.setOnClickListener(v -> showAboutDialog());
@@ -3026,6 +3037,11 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
 
             // 保存删除功能开关
             dbHelper.saveSetting(NoteDbHelper.KEY_DELETE_ENABLED, String.valueOf(switchDeleteEnabled.isChecked()));
+
+            // 保存统计范围
+            String scope = spinnerStatisticsScope.getSelectedItemPosition() == 0 ?
+                    NoteDbHelper.SCOPE_PROJECT : NoteDbHelper.SCOPE_ALL;
+            dbHelper.saveSetting(NoteDbHelper.KEY_STATISTICS_SCOPE, scope);
 
             Toast.makeText(this, "全局设置已保存", Toast.LENGTH_SHORT).show();
         });
