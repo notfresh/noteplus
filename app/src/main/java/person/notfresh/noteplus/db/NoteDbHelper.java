@@ -92,6 +92,11 @@ public class NoteDbHelper extends SQLiteOpenHelper {
     // 删除功能开关
     public static final String KEY_DELETE_ENABLED = "delete_enabled";
 
+    // 统计相关常量
+    public static final String KEY_STATISTICS_SCOPE = "statistics_scope";
+    public static final String SCOPE_PROJECT = "project";
+    public static final String SCOPE_ALL = "all";
+
     // 搜索索引版本（与数据库版本独立）
     public static final int SEARCH_INDEX_VERSION = 3;
     public static final String PREF_SEARCH_INDEX_VERSION = "search_search_index_version";
@@ -1334,5 +1339,97 @@ public class NoteDbHelper extends SQLiteOpenHelper {
         boolean indexed = cursor != null && cursor.getCount() > 0;
         if (cursor != null) cursor.close();
         return indexed;
+    }
+
+    /**
+     * 获取最近24小时笔记数
+     * @return 最近24小时内创建的笔记数量
+     */
+    public int getNotesCountInLast24Hours() {
+        SQLiteDatabase db = this.getReadableDatabase();
+        long startTime = System.currentTimeMillis() - 24 * 60 * 60 * 1000;
+
+        Cursor cursor = db.query(
+                TABLE_NOTES,
+                new String[]{"COUNT(*)"},
+                COLUMN_TIMESTAMP + " >= ?",
+                new String[]{String.valueOf(startTime)},
+                null, null, null);
+
+        int count = 0;
+        if (cursor != null && cursor.moveToFirst()) {
+            count = cursor.getInt(0);
+            cursor.close();
+        }
+        return count;
+    }
+
+    /**
+     * 获取最近24小时评论数
+     * @return 最近24小时内创建的评论数量
+     */
+    public int getCommentsCountInLast24Hours() {
+        SQLiteDatabase db = this.getReadableDatabase();
+        long startTime = System.currentTimeMillis() - 24 * 60 * 60 * 1000;
+
+        Cursor cursor = db.rawQuery(
+                "SELECT COUNT(*) FROM " + TABLE_NOTE_COMMENTS +
+                " WHERE " + COLUMN_COMMENT_TIMESTAMP + " >= ?",
+                new String[]{String.valueOf(startTime)});
+
+        int count = 0;
+        if (cursor != null && cursor.moveToFirst()) {
+            count = cursor.getInt(0);
+            cursor.close();
+        }
+        return count;
+    }
+
+    /**
+     * 获取最近24小时笔记总字数
+     * @return 最近24小时内创建的笔记内容总长度
+     */
+    public int getTotalContentLengthInLast24Hours() {
+        SQLiteDatabase db = this.getReadableDatabase();
+        long startTime = System.currentTimeMillis() - 24 * 60 * 60 * 1000;
+
+        Cursor cursor = db.rawQuery(
+                "SELECT SUM(LENGTH(" + COLUMN_CONTENT + ")) FROM " + TABLE_NOTES +
+                " WHERE " + COLUMN_TIMESTAMP + " >= ?",
+                new String[]{String.valueOf(startTime)});
+
+        int totalLength = 0;
+        if (cursor != null && cursor.moveToFirst()) {
+            totalLength = cursor.getInt(0);
+            cursor.close();
+        }
+        return totalLength;
+    }
+
+    /**
+     * 获取最近24小时笔记关联的标签列表
+     * @return 最近24小时内创建的笔记关联的所有不重复标签名称列表
+     */
+    public List<String> getTagsForNotesInLast24Hours() {
+        SQLiteDatabase db = this.getReadableDatabase();
+        long startTime = System.currentTimeMillis() - 24 * 60 * 60 * 1000;
+
+        String query = "SELECT DISTINCT t." + COLUMN_TAG_NAME +
+                " FROM " + TABLE_TAGS + " t" +
+                " INNER JOIN " + TABLE_NOTE_TAGS + " nt ON t." + COLUMN_TAG_ID + " = nt." + COLUMN_TAG_ID +
+                " INNER JOIN " + TABLE_NOTES + " n ON nt." + COLUMN_RECORD_ID + " = n." + COLUMN_ID +
+                " WHERE n." + COLUMN_TIMESTAMP + " >= ?";
+
+        Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(startTime)});
+        List<String> tags = new ArrayList<>();
+
+        if (cursor != null) {
+            while (cursor.moveToNext()) {
+                String tagName = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TAG_NAME));
+                tags.add(tagName);
+            }
+            cursor.close();
+        }
+        return tags;
     }
 } 
