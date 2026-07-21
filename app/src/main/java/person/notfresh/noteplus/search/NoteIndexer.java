@@ -41,6 +41,7 @@ public class NoteIndexer implements Closeable {
     private static final String FIELD_CONTENT = "content";
     private static final String FIELD_TIMESTAMP = "timestamp";
     private static final String FIELD_PROJECT_NAME = "projectName";
+    public static final String FIELD_TAGS = "tags";
 
     private final Context context;
     private final ProjectContextManager projectContextManager;
@@ -95,6 +96,39 @@ public class NoteIndexer implements Closeable {
             doc.add(new LongPoint(FIELD_TIMESTAMP, timestamp));
             doc.add(new StoredField(FIELD_TIMESTAMP, timestamp));
             doc.add(new StoredField(FIELD_PROJECT_NAME, projectName));
+
+            // 获取笔记的标签并添加到索引
+            StringBuilder tagsBuilder = new StringBuilder();
+            Cursor tagsCursor = null;
+            try {
+                NoteDbHelper noteDbHelper = projectContextManager.getDbHelperForProject(projectName);
+                if (noteDbHelper != null) {
+                    tagsCursor = noteDbHelper.getTagsForNote(noteId);
+                    if (tagsCursor != null) {
+                        while (tagsCursor.moveToNext()) {
+                            int nameIndex = tagsCursor.getColumnIndex(NoteDbHelper.COLUMN_TAG_NAME);
+                            if (nameIndex >= 0) {
+                                String tagName = tagsCursor.getString(nameIndex);
+                                if (tagName != null && !tagName.isEmpty()) {
+                                    if (tagsBuilder.length() > 0) {
+                                        tagsBuilder.append(" ");
+                                    }
+                                    tagsBuilder.append(tagName);
+                                }
+                            }
+                        }
+                        tagsCursor.close();
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "获取笔记标签失败 noteId=" + noteId, e);
+            } finally {
+                if (tagsCursor != null && !tagsCursor.isClosed()) {
+                    tagsCursor.close();
+                }
+            }
+            String tagsString = tagsBuilder.toString();
+            doc.add(new TextField(FIELD_TAGS, tagsString, Field.Store.YES));
 
             indexWriter.addDocument(doc);
             indexWriter.commit();
