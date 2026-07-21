@@ -5,6 +5,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.content.ContentValues;
+import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.List;
 import person.notfresh.noteplus.core.model.AudioAttachment;
 
 public class NoteDbHelper extends SQLiteOpenHelper {
+    private static final String TAG = "NoteDbHelper";
     private static final String DATABASE_NAME = "notes.db";
     private static final int DATABASE_VERSION = 11;
     private static volatile NoteDbHelper instance;
@@ -1310,6 +1312,15 @@ public class NoteDbHelper extends SQLiteOpenHelper {
     public int unmarkNoteIndexed(long noteId) {
         SQLiteDatabase db = this.getWritableDatabase();
         return db.delete(TABLE_SEARCH_INDEX_STATUS, COLUMN_INDEX_NOTE_ID + "=?", new String[]{String.valueOf(noteId)});
+    }
+
+    /**
+     * 清空搜索索引状态表（用于版本升级时强制重建所有索引）
+     */
+    public void clearSearchIndexStatus() {
+        SQLiteDatabase db = this.getWritableDatabase();
+        db.delete(TABLE_SEARCH_INDEX_STATUS, null, null);
+        Log.i(TAG, "搜索索引状态表已清空");
     }
 
     /**

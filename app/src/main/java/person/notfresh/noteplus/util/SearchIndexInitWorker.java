@@ -35,6 +35,16 @@ public class SearchIndexInitWorker extends Worker {
     @Override
     public Result doWork() {
         Log.i(TAG, "开始后台索引构建任务");
+
+        // 检测索引版本，如版本不匹配则清空状态表，强制重建所有笔记索引
+        SharedPreferences prefs = getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        int savedVersion = prefs.getInt(NoteDbHelper.PREF_SEARCH_INDEX_VERSION, 0);
+        if (savedVersion != NoteDbHelper.SEARCH_INDEX_VERSION) {
+            Log.i(TAG, "检测到索引版本不匹配 (saved=" + savedVersion + ", current=" + NoteDbHelper.SEARCH_INDEX_VERSION + ")，清空状态表强制重建");
+            NoteDbHelper dbHelper = NoteDbHelper.getInstance(getApplicationContext());
+            dbHelper.clearSearchIndexStatus();
+        }
+
         NoteIndexer indexer = null;
         try {
             indexer = new NoteIndexer(getApplicationContext(), ProjectContextManager.getInstance(getApplicationContext()));
