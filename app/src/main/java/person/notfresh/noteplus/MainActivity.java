@@ -1022,7 +1022,33 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             }
         }
     }
-    
+
+    /**
+     * 重新索引指定笔记（用于标签变更、还原等场景）
+     */
+    private void reindexNote(long noteId) {
+        if (searchManager == null) return;
+        String projectName = projectManager != null ? projectManager.getCurrentProject() : "default";
+        NoteDbHelper dbHelperToUse = projectManager != null ? projectManager.getCurrentDbHelper() : dbHelper;
+        if (dbHelperToUse == null) return;
+
+        Cursor cursor = dbHelperToUse.getWritableDatabase().query(
+                NoteDbHelper.TABLE_NOTES,
+                new String[]{NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_TIMESTAMP},
+                NoteDbHelper.COLUMN_ID + "=?",
+                new String[]{String.valueOf(noteId)},
+                null, null, null
+        );
+        if (cursor != null && cursor.moveToFirst()) {
+            String content = cursor.getString(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
+            long timestamp = cursor.getLong(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_TIMESTAMP));
+            cursor.close();
+            searchManager.indexNote(noteId, content, timestamp, projectName);
+        } else if (cursor != null) {
+            cursor.close();
+        }
+    }
+
     /**
      * 清空表单
      */
@@ -3362,6 +3388,9 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                         boolean success = dbHelper.restoreArchivedNote(noteId);
                         if (success) {
                             Toast.makeText(this, "已还原", Toast.LENGTH_SHORT).show();
+
+                            // 更新搜索索引（笔记已恢复到主表，需要重新索引）
+                            reindexNote(noteId);
 
                             // 刷新主列表
                             if (noteListManager != null) {
@@ -6385,6 +6414,13 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                         // 将原笔记放入回收站
                         for (long oldNoteId : sortedIds) {
                             dbHelper.archiveNote(oldNoteId);
+                            // 删除旧笔记的搜索索引
+                            final long finalOldNoteIdForIndex = oldNoteId;
+                            runOnUiThread(() -> {
+                                if (searchManager != null) {
+                                    searchManager.deleteNoteIndex(finalOldNoteIdForIndex);
+                                }
+                            });
                         }
                     }
 
