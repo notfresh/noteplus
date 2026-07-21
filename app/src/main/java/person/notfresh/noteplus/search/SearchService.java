@@ -14,6 +14,7 @@ import org.apache.lucene.search.BooleanClause;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.ScoreDoc;
+import org.apache.lucene.search.TermQuery;
 import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.store.Directory;
 import org.wltea.analyzer.lucene.IKAnalyzer;
@@ -37,6 +38,7 @@ public class SearchService {
     private static final String FIELD_CONTENT = "content";
     private static final String FIELD_TIMESTAMP = "timestamp";
     private static final String FIELD_PROJECT_NAME = "projectName";
+    private static final String FIELD_TAGS = "tags";
     private static final int MAX_SEARCH_RESULTS = 100;
 
     private final Context context;
@@ -96,6 +98,23 @@ public class SearchService {
     }
 
     /**
+     * 解析搜索词，提取字段前缀
+     * @param query 原始搜索词
+     * @return 解析结果，fields[0]=字段名(可为null)，fields[1]=搜索词
+     */
+    private String[] parseFieldPrefix(String query) {
+        if (query == null || query.isEmpty()) {
+            return new String[]{null, query};
+        }
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("^(\\w+):(.+)$");
+        java.util.regex.Matcher matcher = pattern.matcher(query);
+        if (matcher.matches()) {
+            return new String[]{matcher.group(1), matcher.group(2)};
+        }
+        return new String[]{null, query};
+    }
+
+    /**
      * 搜索笔记
      * @param query 搜索词
      * @return 搜索结果列表
@@ -111,53 +130,59 @@ public class SearchService {
             return results;
         }
 
+        // 解析字段前缀
+        String[] parsed = parseFieldPrefix(query);
+        String fieldName = parsed[0];
+        String searchTerm = parsed[1].trim();
+
+        if (searchTerm.isEmpty()) {
+            return results;
+        }
+
         IndexReader reader = null;
         Cursor noteCursor = null;
         try {
-            // 1. 分词
-            List<String> tokens = tokenize(query);
-            if (tokens.isEmpty()) {
-                Log.d(TAG, "分词结果为空");
+            BooleanQuery finalQuery;
+
+            if (fieldName != null) {
+                // 有字段前缀，精确字段搜索
+                finalQuery = buildFieldQuery(fieldName, searchTerm);
+            } else {
+                // 无前缀，混合搜索
+                finalQuery = buildMixedQuery(searchTerm);
+            }
+
+            if (finalQuery == null) {
+                Log.d(TAG, "无法构建查询");
                 return results;
             }
-            Log.d(TAG, "分词结果: " + tokens);
 
-            // 2. 构建 BooleanQuery（OR 匹配）
-            BooleanQuery.Builder boolQueryBuilder = new BooleanQuery.Builder();
-            for (String token : tokens) {
-                // 在 content 字段中搜索每个分词
-                boolQueryBuilder.add(new BooleanClause(
-                        new org.apache.lucene.search.TermQuery(new Term(FIELD_CONTENT, token)),
-                        BooleanClause.Occur.SHOULD
-                ));
-            }
-            BooleanQuery booleanQuery = boolQueryBuilder.build();
-
-            // 3. 执行搜索
+            // 执行搜索
             reader = DirectoryReader.open(indexDirectory);
             IndexSearcher searcher = new IndexSearcher(reader);
-            TopDocs topDocs = searcher.search(booleanQuery, MAX_SEARCH_RESULTS);
+            TopDocs topDocs = searcher.search(finalQuery, MAX_SEARCH_RESULTS);
 
             Log.d(TAG, "找到 " + topDocs.totalHits + " 条匹配结果");
 
-            // 4. 处理结果
+            // 获取分词结果用于高亮
+            List<String> tokens = fieldName == null ? tokenize(searchTerm) : new ArrayList<>();
+            boolean shouldHighlight = fieldName == null;
+
+            // 处理结果
             for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
                 Document doc = searcher.doc(scoreDoc.doc);
                 long noteId = doc.getField(FIELD_ID).numericValue().longValue();
                 String content = doc.getField(FIELD_CONTENT).stringValue();
                 long timestamp = doc.getField(FIELD_TIMESTAMP).numericValue().longValue();
-                // projectName 字段可能在旧索引中不存在
                 org.apache.lucene.index.IndexableField projectNameField = doc.getField(FIELD_PROJECT_NAME);
                 String projectName = projectNameField != null ? projectNameField.stringValue() : "default";
 
-                // 根据 projectName 获取对应的数据库Helper
                 NoteDbHelper noteDbHelper = projectContextManager.getDbHelperForProject(projectName);
                 if (noteDbHelper == null) {
                     Log.w(TAG, "无法获取项目 " + projectName + " 的数据库Helper，跳过该结果");
                     continue;
                 }
 
-                // 获取对应的 Note 对象
                 noteCursor = noteDbHelper.getWritableDatabase().query(
                         NoteDbHelper.TABLE_NOTES,
                         new String[]{NoteDbHelper.COLUMN_ID, NoteDbHelper.COLUMN_CONTENT,
@@ -180,15 +205,16 @@ public class SearchService {
                     note.setProjectName(projectName);
                 }
 
-                // 无论如何都要关闭 cursor
                 if (noteCursor != null) {
                     noteCursor.close();
                     noteCursor = null;
                 }
 
                 if (note != null) {
-                    // 高亮处理：简单替换匹配词
-                    String highlighted = highlightContent(content, tokens);
+                    String highlighted = shouldHighlight ? highlightContent(content, tokens) : content;
+                    if (highlighted.length() > 200) {
+                        highlighted = highlighted.substring(0, 200) + "...";
+                    }
                     results.add(new SearchResult(note, highlighted, scoreDoc.score));
                 }
             }
@@ -209,6 +235,73 @@ public class SearchService {
         }
 
         return results;
+    }
+
+    /**
+     * 构建精确字段搜索 query
+     */
+    private BooleanQuery buildFieldQuery(String fieldName, String searchTerm) {
+        switch (fieldName) {
+            case "tag":
+                // tags 字段：使用 TermQuery 精确匹配
+                return new BooleanQuery.Builder()
+                        .add(new BooleanClause(
+                                new TermQuery(new Term(FIELD_TAGS, searchTerm)),
+                                BooleanClause.Occur.MUST
+                        ))
+                        .build();
+            case "content":
+                // content 字段：分词后搜索
+                List<String> tokens = tokenize(searchTerm);
+                BooleanQuery.Builder contentQuery = new BooleanQuery.Builder();
+                for (String token : tokens) {
+                    contentQuery.add(new BooleanClause(
+                            new TermQuery(new Term(FIELD_CONTENT, token)),
+                            BooleanClause.Occur.MUST
+                    ));
+                }
+                return contentQuery.build();
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 构建混合搜索 query（无前缀时使用）
+     * 同时搜索 content 和 tags，tags 设置更高权重
+     */
+    private BooleanQuery buildMixedQuery(String searchTerm) {
+        List<String> tokens = tokenize(searchTerm);
+        if (tokens.isEmpty()) {
+            return null;
+        }
+
+        BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
+
+        // content 子句（分词搜索）
+        BooleanQuery.Builder contentQuery = new BooleanQuery.Builder();
+        for (String token : tokens) {
+            contentQuery.add(new BooleanClause(
+                    new TermQuery(new Term(FIELD_CONTENT, token)),
+                    BooleanClause.Occur.SHOULD
+            ));
+        }
+        boolQuery.add(new BooleanClause(contentQuery.build(), BooleanClause.Occur.SHOULD));
+
+        // tags 子句（精确匹配，权重更高）
+        // 使用 BoostQuery 给 tags 子句更高的权重
+        BooleanQuery.Builder tagsQuery = new BooleanQuery.Builder();
+        for (String token : tokens) {
+            tagsQuery.add(new BooleanClause(
+                    new TermQuery(new Term(FIELD_TAGS, token)),
+                    BooleanClause.Occur.SHOULD
+            ));
+        }
+        org.apache.lucene.search.BoostQuery tagsBoostQuery =
+            new org.apache.lucene.search.BoostQuery(tagsQuery.build(), 3.0f);
+        boolQuery.add(new BooleanClause(tagsBoostQuery, BooleanClause.Occur.SHOULD));
+
+        return boolQuery.build();
     }
 
     /**
