@@ -98,7 +98,7 @@ public class NoteDbHelper extends SQLiteOpenHelper {
     public static final String SCOPE_ALL = "all";
 
     // 搜索索引版本（与数据库版本独立）
-    public static final int SEARCH_INDEX_VERSION = 3;
+    public static final int SEARCH_INDEX_VERSION = 4;
     public static final String PREF_SEARCH_INDEX_VERSION = "search_search_index_version";
 
     private static final String DATABASE_CREATE = "create table "
