@@ -2372,6 +2372,15 @@ public class NoteListManager {
                 Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
                 // 刷新笔记显示
                 NoteListManager.this.refreshNoteView(noteId);
+                // 滚动到该笔记
+                // 使用post延迟执行，确保列表已经刷新完成
+                if (listView != null) {
+                    listView.post(() -> {
+                        listView.postDelayed(() -> {
+                            scrollToNote(noteId);
+                        }, 100);
+                    });
+                }
             } else {
                 Toast.makeText(context, "合并失败", Toast.LENGTH_SHORT).show();
             }
