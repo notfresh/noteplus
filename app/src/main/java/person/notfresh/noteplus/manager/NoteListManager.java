@@ -2265,8 +2265,13 @@ public class NoteListManager {
         optionList.add("复制到剪切板");
         optionList.add("编辑");
         optionList.add("追加内容");
-        optionList.add(isPinned ? "取消置顶" : "置顶");
+        // 只有有评论时才显示"合并评论"选项
+        int commentCount = dbHelper.getCommentCount(noteId);
+        if (commentCount > 0) {
+            optionList.add("合并评论");
+        }
         optionList.add("转为评论");
+        optionList.add(isPinned ? "取消置顶" : "置顶");
         optionList.add("移动到...");
         optionList.add("归档");
         if (deleteEnabled) {
@@ -2286,12 +2291,15 @@ public class NoteListManager {
                 case "追加内容":
                     showAddCommentDialog(noteId, null);
                     break;
-                case "置顶":
-                case "取消置顶":
-                    togglePinNote(noteId);
+                case "合并评论":
+                    showMergeCommentsConfirmDialog(noteId);
                     break;
                 case "转为评论":
                     showMergeToDialog(noteId);
+                    break;
+                case "置顶":
+                case "取消置顶":
+                    togglePinNote(noteId);
                     break;
                 case "移动到...":
                     if (callback != null) {
@@ -2314,6 +2322,61 @@ public class NoteListManager {
         Window window = dialog.getWindow();
         if (window != null) {
             window.setGravity(Gravity.CENTER);
+        }
+    }
+
+    /**
+     * 显示合并评论确认对话框
+     * @param noteId 笔记ID
+     */
+    private void showMergeCommentsConfirmDialog(long noteId) {
+        if (callback == null) {
+            return;
+        }
+
+        Context context = callback.getContext();
+        if (context == null) {
+            return;
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle("确认合并");
+        builder.setMessage("确定要将所有追加内容合并到笔记正文吗？合并后追加内容将被删除。");
+
+        builder.setPositiveButton("确认合并", (dialog, which) -> {
+            performMergeComments(noteId);
+        });
+
+        builder.setNegativeButton("取消", null);
+        builder.show();
+    }
+
+    /**
+     * 执行合并评论到笔记的操作
+     * @param noteId 笔记ID
+     */
+    private void performMergeComments(long noteId) {
+        if (callback == null) {
+            return;
+        }
+
+        NoteDbHelper dbHelper = callback.getDbHelper();
+        Context context = callback.getContext();
+        if (dbHelper == null || context == null) {
+            return;
+        }
+
+        try {
+            boolean success = dbHelper.mergeCommentsToNote(noteId);
+            if (success) {
+                Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
+                // 刷新笔记显示
+                NoteListManager.this.refreshNoteView(noteId);
+            } else {
+                Toast.makeText(context, "合并失败", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(context, "合并失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
