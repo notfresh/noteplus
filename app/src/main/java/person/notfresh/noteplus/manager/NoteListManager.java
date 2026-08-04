@@ -2455,6 +2455,11 @@ public class NoteListManager {
                 }
             }
 
+            // 清除 NoteCursorWrapper 的缓存，这样滚动出去再滚回来时会重新从数据库加载
+            if (noteCursorWrapper != null) {
+                noteCursorWrapper.clearCache();
+            }
+
         } catch (Exception e) {
             android.util.Log.e("NoteListManager", "refreshNoteContentAndComments error", e);
         } finally {
