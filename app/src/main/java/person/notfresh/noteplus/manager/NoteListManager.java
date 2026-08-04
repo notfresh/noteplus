@@ -2370,9 +2370,9 @@ public class NoteListManager {
             boolean success = dbHelper.mergeCommentsToNote(noteId);
             if (success) {
                 Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
-                // 刷新笔记显示
-                NoteListManager.this.refreshNoteView(noteId);
-                // 滚动到该笔记
+                // 刷新笔记列表（重新加载数据以显示更新后的内容）
+                refreshNotes();
+                // 在列表刷新后，滚动到该笔记位置
                 // 使用post延迟执行，确保列表已经刷新完成
                 if (listView != null) {
                     listView.post(() -> {
