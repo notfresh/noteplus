@@ -1526,13 +1526,16 @@ public class NoteListManager {
         if (callback == null) {
             return;
         }
-        
+
         Context context = callback.getContext();
         NoteDbHelper dbHelper = callback.getDbHelper();
         if (context == null || dbHelper == null) {
             return;
         }
-        
+
+        // 调试日志
+        android.util.Log.d("DEBUG", "addCommentsInfo: noteId=" + noteId);
+
         // 创建追加内容容器（低调，无背景色，无边框）
         LinearLayout commentsContainer = new LinearLayout(context);
         commentsContainer.setOrientation(LinearLayout.VERTICAL);
@@ -1580,6 +1583,7 @@ public class NoteListManager {
         commentsContainer.addView(actionLayout);
 
         int commentCount = dbHelper.getCommentCount(noteId);
+        android.util.Log.d("DEBUG", "addCommentsInfo: commentCount=" + commentCount + " for noteId=" + noteId);
         // 判断是否需要追加内容的展开/折叠功能
         boolean needExpandCollapse = commentCount > 3;
         boolean isExpanded = expandedComments.contains(noteId);
@@ -2368,6 +2372,7 @@ public class NoteListManager {
 
         try {
             boolean success = dbHelper.mergeCommentsToNote(noteId);
+            android.util.Log.d("DEBUG", "performMergeComments: success=" + success + ", noteId=" + noteId);
             if (success) {
                 Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
                 // 从数据库重新加载该笔记并刷新视图
