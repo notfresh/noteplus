@@ -2400,12 +2400,13 @@ public class NoteListManager {
             return;
         }
 
-        // 从数据库查询更新后的笔记内容
+        // 获取笔记的花费（用于刷新）
+        double cost = 0;
         android.database.Cursor cursor = null;
         try {
             cursor = dbHelper.getReadableDatabase().query(
                 NoteDbHelper.TABLE_NOTES,
-                new String[]{NoteDbHelper.COLUMN_CONTENT},
+                new String[]{NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_COST},
                 NoteDbHelper.COLUMN_ID + " = ?",
                 new String[]{String.valueOf(noteId)},
                 null, null, null
@@ -2416,6 +2417,7 @@ public class NoteListManager {
             }
 
             String newContent = cursor.getString(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
+            cost = cursor.getDouble(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COST));
             if (newContent == null) {
                 newContent = "";
             }
@@ -2443,10 +2445,13 @@ public class NoteListManager {
                 int viewIndex = targetPosition - firstVisible;
                 View view = listView.getChildAt(viewIndex);
                 if (view != null) {
+                    // 更新内容
                     TextView contentText = view.findViewById(R.id.contentText);
                     if (contentText != null) {
                         contentText.setText(newContent);
                     }
+                    // 调用 updateListItemWithExtras 刷新整个区域（包括评论）
+                    updateListItemWithExtras(view, noteId, cost);
                 }
             }
 
