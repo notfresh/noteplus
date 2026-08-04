@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import person.notfresh.noteplus.core.model.AudioAttachment;
+import person.notfresh.noteplus.util.DisplayUtil;
 
 public class NoteDbHelper extends SQLiteOpenHelper {
     private static final String TAG = "NoteDbHelper";
@@ -100,7 +101,7 @@ public class NoteDbHelper extends SQLiteOpenHelper {
     public static final String SCOPE_ALL = "all";
 
     // 搜索索引版本（与数据库版本独立）
-    public static final int SEARCH_INDEX_VERSION = 4;
+    public static final int SEARCH_INDEX_VERSION = 12;
     public static final String PREF_SEARCH_INDEX_VERSION = "search_search_index_version";
 
     private static final String DATABASE_CREATE = "create table "
@@ -1442,5 +1443,112 @@ public class NoteDbHelper extends SQLiteOpenHelper {
             cursor.close();
         }
         return tags;
+    }
+
+    /**
+     * 将笔记的所有评论合并到笔记正文中
+     * 评论内容按时间顺序追加到笔记末尾，带时间戳和编号
+     * 合并完成后删除所有评论
+     *
+     * @param noteId 笔记ID
+     * @return true 表示合并成功，false 表示失败或没有评论
+     */
+    public boolean mergeCommentsToNote(long noteId) {
+        if (noteId <= 0) {
+            return false;
+        }
+
+        // 检查是否有评论
+        int commentCount = getCommentCount(noteId);
+        if (commentCount <= 0) {
+            return false;
+        }
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        db.beginTransaction();
+        try {
+            // 1. 获取笔记内容
+            Cursor noteCursor = db.query(
+                TABLE_NOTES,
+                new String[]{COLUMN_CONTENT},
+                COLUMN_ID + " = ?",
+                new String[]{String.valueOf(noteId)},
+                null, null, null
+            );
+
+            if (noteCursor == null || !noteCursor.moveToFirst()) {
+                if (noteCursor != null) {
+                    noteCursor.close();
+                }
+                return false;
+            }
+
+            String originalContent = noteCursor.getString(noteCursor.getColumnIndexOrThrow(COLUMN_CONTENT));
+            noteCursor.close();
+            if (originalContent == null) {
+                originalContent = "";
+            }
+
+            // 2. 获取所有评论（按时间戳升序）
+            Cursor commentsCursor = getCommentsForNote(noteId);
+            if (commentsCursor == null) {
+                return false;
+            }
+
+            StringBuilder mergedContent = new StringBuilder(originalContent);
+
+            // 3. 遍历评论，追加到笔记内容
+            while (commentsCursor.moveToNext()) {
+                long commentId = commentsCursor.getLong(commentsCursor.getColumnIndexOrThrow(COLUMN_COMMENT_ID));
+                Long parentCommentId = commentsCursor.isNull(commentsCursor.getColumnIndexOrThrow(COLUMN_PARENT_COMMENT_ID))
+                    ? null
+                    : commentsCursor.getLong(commentsCursor.getColumnIndexOrThrow(COLUMN_PARENT_COMMENT_ID));
+                String content = commentsCursor.getString(commentsCursor.getColumnIndexOrThrow(COLUMN_COMMENT_CONTENT));
+                long timestamp = commentsCursor.getLong(commentsCursor.getColumnIndexOrThrow(COLUMN_COMMENT_TIMESTAMP));
+
+                // 获取评论编号
+                int commentNumber = getCommentNumber(commentId);
+
+                // 格式化时间戳
+                String timestampStr = DisplayUtil.formatCommentTimestamp(timestamp);
+
+                // 构造显示文本
+                String displayText;
+                if (parentCommentId == null) {
+                    // 直接回复笔记
+                    displayText = timestampStr + " @" + commentNumber + " " + content;
+                } else {
+                    // 回复评论
+                    int parentNumber = getCommentNumber(parentCommentId);
+                    if (parentNumber > 0) {
+                        displayText = timestampStr + " @" + commentNumber + " 追加@" + parentNumber + " " + content;
+                    } else {
+                        displayText = timestampStr + " @" + commentNumber + " " + content;
+                    }
+                }
+
+                // 追加到笔记内容（两个换行分隔）
+                mergedContent.append("\n\n").append(displayText);
+            }
+            commentsCursor.close();
+
+            // 4. 更新笔记内容
+            ContentValues values = new ContentValues();
+            values.put(COLUMN_CONTENT, mergedContent.toString());
+            db.update(TABLE_NOTES, values, COLUMN_ID + " = ?", new String[]{String.valueOf(noteId)});
+
+            // 5. 删除所有评论
+            db.delete(TABLE_NOTE_COMMENTS, COLUMN_COMMENT_NOTE_ID + " = ?", new String[]{String.valueOf(noteId)});
+
+            db.setTransactionSuccessful();
+            return true;
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        } finally {
+            db.endTransaction();
+        }
     }
 } 
