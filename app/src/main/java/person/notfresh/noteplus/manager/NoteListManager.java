@@ -1533,9 +1533,6 @@ public class NoteListManager {
             return;
         }
 
-        // 调试日志
-        android.util.Log.d("DEBUG", "addCommentsInfo: noteId=" + noteId);
-
         // 创建追加内容容器（低调，无背景色，无边框）
         LinearLayout commentsContainer = new LinearLayout(context);
         commentsContainer.setOrientation(LinearLayout.VERTICAL);
@@ -1583,7 +1580,6 @@ public class NoteListManager {
         commentsContainer.addView(actionLayout);
 
         int commentCount = dbHelper.getCommentCount(noteId);
-        android.util.Log.d("DEBUG", "addCommentsInfo: commentCount=" + commentCount + " for noteId=" + noteId);
         // 判断是否需要追加内容的展开/折叠功能
         boolean needExpandCollapse = commentCount > 3;
         boolean isExpanded = expandedComments.contains(noteId);
@@ -2387,84 +2383,6 @@ public class NoteListManager {
             }
         } catch (Exception e) {
             Toast.makeText(context, "合并失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    /**
-     * 从数据库重新加载单条笔记并刷新视图
-     * @param noteId 笔记ID
-     */
-    private void refreshSingleNoteFromDb(long noteId) {
-        if (callback == null || adapter == null || listView == null) {
-            return;
-        }
-
-        NoteDbHelper dbHelper = callback.getDbHelper();
-        if (dbHelper == null) {
-            return;
-        }
-
-        // 获取笔记的花费（用于刷新）
-        double cost = 0;
-        android.database.Cursor cursor = null;
-        try {
-            cursor = dbHelper.getReadableDatabase().query(
-                NoteDbHelper.TABLE_NOTES,
-                new String[]{NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_COST},
-                NoteDbHelper.COLUMN_ID + " = ?",
-                new String[]{String.valueOf(noteId)},
-                null, null, null
-            );
-
-            if (cursor == null || !cursor.moveToFirst()) {
-                return;
-            }
-
-            String newContent = cursor.getString(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
-            cost = cursor.getDouble(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COST));
-            if (newContent == null) {
-                newContent = "";
-            }
-            cursor.close();
-
-            // 找到笔记在列表中的位置
-            int targetPosition = -1;
-            for (int i = 0; i < adapter.getCount(); i++) {
-                Note note = adapter.getItem(i);
-                if (note != null && note.getId() == noteId) {
-                    targetPosition = i;
-                    break;
-                }
-            }
-
-            if (targetPosition < 0) {
-                return;
-            }
-
-            // 检查是否在可见区域内
-            int firstVisible = listView.getFirstVisiblePosition();
-            int lastVisible = listView.getLastVisiblePosition();
-
-            if (targetPosition >= firstVisible && targetPosition <= lastVisible) {
-                int viewIndex = targetPosition - firstVisible;
-                View view = listView.getChildAt(viewIndex);
-                if (view != null) {
-                    // 更新内容
-                    TextView contentText = view.findViewById(R.id.contentText);
-                    if (contentText != null) {
-                        contentText.setText(newContent);
-                    }
-                    // 调用 updateListItemWithExtras 刷新整个区域（包括评论）
-                    updateListItemWithExtras(view, noteId, cost);
-                }
-            }
-
-        } catch (Exception e) {
-            android.util.Log.e("NoteListManager", "refreshSingleNoteFromDb error", e);
-        } finally {
-            if (cursor != null && !cursor.isClosed()) {
-                cursor.close();
-            }
         }
     }
 
