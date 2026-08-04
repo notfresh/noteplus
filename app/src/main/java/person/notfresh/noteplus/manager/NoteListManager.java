@@ -2372,11 +2372,10 @@ public class NoteListManager {
 
         try {
             boolean success = dbHelper.mergeCommentsToNote(noteId);
-            android.util.Log.d("DEBUG", "performMergeComments: success=" + success + ", noteId=" + noteId);
             if (success) {
                 Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
-                // 从数据库重新加载该笔记并刷新视图
-                refreshSingleNoteFromDb(noteId);
+                // 刷新笔记视图（这会重新从数据库获取评论数量）
+                refreshNoteView(noteId);
                 // 滚动到该笔记位置
                 if (listView != null) {
                     listView.post(() -> {
