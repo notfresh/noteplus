@@ -2370,15 +2370,12 @@ public class NoteListManager {
             boolean success = dbHelper.mergeCommentsToNote(noteId);
             if (success) {
                 Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
-                // 刷新笔记列表（重新加载数据以显示更新后的内容）
-                refreshNotes();
-                // 在列表刷新后，滚动到该笔记位置
-                // 使用post延迟执行，确保列表已经刷新完成
+                // 从数据库重新加载该笔记并刷新视图
+                refreshSingleNoteFromDb(noteId);
+                // 滚动到该笔记位置
                 if (listView != null) {
                     listView.post(() -> {
-                        listView.postDelayed(() -> {
-                            scrollToNote(noteId);
-                        }, 100);
+                        scrollToNote(noteId);
                     });
                 }
             } else {
@@ -2386,6 +2383,79 @@ public class NoteListManager {
             }
         } catch (Exception e) {
             Toast.makeText(context, "合并失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * 从数据库重新加载单条笔记并刷新视图
+     * @param noteId 笔记ID
+     */
+    private void refreshSingleNoteFromDb(long noteId) {
+        if (callback == null || adapter == null || listView == null) {
+            return;
+        }
+
+        NoteDbHelper dbHelper = callback.getDbHelper();
+        if (dbHelper == null) {
+            return;
+        }
+
+        // 从数据库查询更新后的笔记内容
+        android.database.Cursor cursor = null;
+        try {
+            cursor = dbHelper.getReadableDatabase().query(
+                NoteDbHelper.TABLE_NOTES,
+                new String[]{NoteDbHelper.COLUMN_CONTENT},
+                NoteDbHelper.COLUMN_ID + " = ?",
+                new String[]{String.valueOf(noteId)},
+                null, null, null
+            );
+
+            if (cursor == null || !cursor.moveToFirst()) {
+                return;
+            }
+
+            String newContent = cursor.getString(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
+            if (newContent == null) {
+                newContent = "";
+            }
+            cursor.close();
+
+            // 找到笔记在列表中的位置
+            int targetPosition = -1;
+            for (int i = 0; i < adapter.getCount(); i++) {
+                Note note = adapter.getItem(i);
+                if (note != null && note.getId() == noteId) {
+                    targetPosition = i;
+                    break;
+                }
+            }
+
+            if (targetPosition < 0) {
+                return;
+            }
+
+            // 检查是否在可见区域内
+            int firstVisible = listView.getFirstVisiblePosition();
+            int lastVisible = listView.getLastVisiblePosition();
+
+            if (targetPosition >= firstVisible && targetPosition <= lastVisible) {
+                int viewIndex = targetPosition - firstVisible;
+                View view = listView.getChildAt(viewIndex);
+                if (view != null) {
+                    TextView contentText = view.findViewById(R.id.contentText);
+                    if (contentText != null) {
+                        contentText.setText(newContent);
+                    }
+                }
+            }
+
+        } catch (Exception e) {
+            android.util.Log.e("NoteListManager", "refreshSingleNoteFromDb error", e);
+        } finally {
+            if (cursor != null && !cursor.isClosed()) {
+                cursor.close();
+            }
         }
     }
 
