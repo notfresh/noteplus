@@ -1481,6 +1481,7 @@ public class NoteDbHelper extends SQLiteOpenHelper {
                 if (noteCursor != null) {
                     noteCursor.close();
                 }
+                db.endTransaction();
                 return false;
             }
 
@@ -1493,6 +1494,30 @@ public class NoteDbHelper extends SQLiteOpenHelper {
             // 2. 获取所有评论（按时间戳升序）
             Cursor commentsCursor = getCommentsForNote(noteId);
             if (commentsCursor == null) {
+                db.endTransaction();
+                return false;
+            }
+
+            // 预加载所有评论ID和时间戳，计算评论编号（避免在循环中多次查询数据库）
+            java.util.List<long[]> commentIdTimestampList = new java.util.ArrayList<>();
+            while (commentsCursor.moveToNext()) {
+                long commentId = commentsCursor.getLong(commentsCursor.getColumnIndexOrThrow(COLUMN_COMMENT_ID));
+                long timestamp = commentsCursor.getLong(commentsCursor.getColumnIndexOrThrow(COLUMN_COMMENT_TIMESTAMP));
+                commentIdTimestampList.add(new long[]{commentId, timestamp});
+            }
+            commentsCursor.close();
+
+            // 按时间戳排序并分配编号
+            java.util.Collections.sort(commentIdTimestampList, (a, b) -> Long.compare(a[1], b[1]));
+            java.util.HashMap<Long, Integer> commentNumberMap = new java.util.HashMap<>();
+            for (int i = 0; i < commentIdTimestampList.size(); i++) {
+                commentNumberMap.put(commentIdTimestampList.get(i)[0], i + 1);
+            }
+
+            // 重新查询评论数据进行合并
+            commentsCursor = getCommentsForNote(noteId);
+            if (commentsCursor == null) {
+                db.endTransaction();
                 return false;
             }
 
@@ -1507,8 +1532,8 @@ public class NoteDbHelper extends SQLiteOpenHelper {
                 String content = commentsCursor.getString(commentsCursor.getColumnIndexOrThrow(COLUMN_COMMENT_CONTENT));
                 long timestamp = commentsCursor.getLong(commentsCursor.getColumnIndexOrThrow(COLUMN_COMMENT_TIMESTAMP));
 
-                // 获取评论编号
-                int commentNumber = getCommentNumber(commentId);
+                // 从预加载的Map中获取评论编号
+                int commentNumber = commentNumberMap.getOrDefault(commentId, 0);
 
                 // 格式化时间戳
                 String timestampStr = DisplayUtil.formatCommentTimestamp(timestamp);
@@ -1520,7 +1545,7 @@ public class NoteDbHelper extends SQLiteOpenHelper {
                     displayText = timestampStr + " @" + commentNumber + " " + content;
                 } else {
                     // 回复评论
-                    int parentNumber = getCommentNumber(parentCommentId);
+                    int parentNumber = commentNumberMap.getOrDefault(parentCommentId, 0);
                     if (parentNumber > 0) {
                         displayText = timestampStr + " @" + commentNumber + " 追加@" + parentNumber + " " + content;
                     } else {
@@ -1542,13 +1567,12 @@ public class NoteDbHelper extends SQLiteOpenHelper {
             db.delete(TABLE_NOTE_COMMENTS, COLUMN_COMMENT_NOTE_ID + " = ?", new String[]{String.valueOf(noteId)});
 
             db.setTransactionSuccessful();
+            db.endTransaction();
             return true;
 
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e(TAG, "Error merging comments to note", e);
             return false;
-        } finally {
-            db.endTransaction();
         }
     }
 } 
