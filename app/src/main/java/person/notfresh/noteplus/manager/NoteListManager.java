@@ -2457,6 +2457,15 @@ public class NoteListManager {
                 }
             }
 
+        } catch (Exception e) {
+            android.util.Log.e("NoteListManager", "refreshNoteContentAndComments error", e);
+        } finally {
+            if (cursor != null && !cursor.isClosed()) {
+                cursor.close();
+            }
+        }
+    }
+
     /**
      * 显示归档确认对话框
      * @param noteId 笔记ID
