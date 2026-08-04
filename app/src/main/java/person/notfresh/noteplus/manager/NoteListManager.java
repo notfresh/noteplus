@@ -2370,8 +2370,8 @@ public class NoteListManager {
             boolean success = dbHelper.mergeCommentsToNote(noteId);
             if (success) {
                 Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
-                // 刷新笔记视图（这会重新从数据库获取评论数量）
-                refreshNoteView(noteId);
+                // 刷新笔记内容（从数据库获取并更新视图）
+                refreshNoteContentAndComments(noteId);
                 // 滚动到该笔记位置
                 if (listView != null) {
                     listView.post(() -> {
@@ -2383,6 +2383,84 @@ public class NoteListManager {
             }
         } catch (Exception e) {
             Toast.makeText(context, "合并失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * 刷新笔记内容和评论显示
+     * 从数据库获取最新内容并更新视图
+     * @param noteId 笔记ID
+     */
+    private void refreshNoteContentAndComments(long noteId) {
+        if (callback == null || adapter == null || listView == null) {
+            return;
+        }
+
+        NoteDbHelper dbHelper = callback.getDbHelper();
+        if (dbHelper == null) {
+            return;
+        }
+
+        // 从数据库查询更新后的笔记
+        android.database.Cursor cursor = null;
+        try {
+            cursor = dbHelper.getReadableDatabase().query(
+                NoteDbHelper.TABLE_NOTES,
+                new String[]{NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_COST},
+                NoteDbHelper.COLUMN_ID + " = ?",
+                new String[]{String.valueOf(noteId)},
+                null, null, null
+            );
+
+            if (cursor == null || !cursor.moveToFirst()) {
+                return;
+            }
+
+            String newContent = cursor.getString(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
+            double cost = cursor.getDouble(cursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COST));
+            if (newContent == null) {
+                newContent = "";
+            }
+            cursor.close();
+
+            // 找到笔记在列表中的位置
+            int targetPosition = -1;
+            for (int i = 0; i < adapter.getCount(); i++) {
+                Note note = adapter.getItem(i);
+                if (note != null && note.getId() == noteId) {
+                    targetPosition = i;
+                    break;
+                }
+            }
+
+            if (targetPosition < 0) {
+                return;
+            }
+
+            // 检查是否在可见区域内
+            int firstVisible = listView.getFirstVisiblePosition();
+            int lastVisible = listView.getLastVisiblePosition();
+
+            if (targetPosition >= firstVisible && targetPosition <= lastVisible) {
+                int viewIndex = targetPosition - firstVisible;
+                View view = listView.getChildAt(viewIndex);
+                if (view != null) {
+                    // 更新内容文本
+                    TextView contentText = view.findViewById(R.id.contentText);
+                    if (contentText != null) {
+                        contentText.setText(newContent);
+                    }
+                    // 刷新整个区域（包括评论）
+                    updateListItemWithExtras(view, noteId, cost);
+                }
+            }
+
+        } catch (Exception e) {
+            android.util.Log.e("NoteListManager", "refreshNoteContentAndComments error", e);
+        } finally {
+            if (cursor != null && !cursor.isClosed()) {
+                cursor.close();
+            }
         }
     }
 
