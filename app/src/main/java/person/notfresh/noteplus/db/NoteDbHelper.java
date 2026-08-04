@@ -1572,6 +1572,7 @@ public class NoteDbHelper extends SQLiteOpenHelper {
 
         } catch (Exception e) {
             Log.e(TAG, "Error merging comments to note", e);
+            db.endTransaction();
             return false;
         }
     }
