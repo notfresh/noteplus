@@ -2370,12 +2370,14 @@ public class NoteListManager {
             boolean success = dbHelper.mergeCommentsToNote(noteId);
             if (success) {
                 Toast.makeText(context, "合并成功", Toast.LENGTH_SHORT).show();
-                // 刷新笔记内容（从数据库获取并更新视图）
-                refreshNoteContentAndComments(noteId);
-                // 滚动到该笔记位置
+                // 刷新整个列表（与"转为评论"功能保持一致）
+                refreshNotes();
+                // 在列表刷新后，滚动到该笔记位置
                 if (listView != null) {
                     listView.post(() -> {
-                        scrollToNote(noteId);
+                        listView.postDelayed(() -> {
+                            scrollToNote(noteId);
+                        }, 100);
                     });
                 }
             } else {
@@ -2454,20 +2456,6 @@ public class NoteListManager {
                     updateListItemWithExtras(view, noteId, cost);
                 }
             }
-
-            // 清除 NoteCursorWrapper 的缓存，这样滚动出去再滚回来时会重新从数据库加载
-            if (noteCursorWrapper != null) {
-                noteCursorWrapper.clearCache();
-            }
-
-        } catch (Exception e) {
-            android.util.Log.e("NoteListManager", "refreshNoteContentAndComments error", e);
-        } finally {
-            if (cursor != null && !cursor.isClosed()) {
-                cursor.close();
-            }
-        }
-    }
 
     /**
      * 显示归档确认对话框
