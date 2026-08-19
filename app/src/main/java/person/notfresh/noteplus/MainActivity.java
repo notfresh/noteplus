@@ -113,6 +113,7 @@ import person.notfresh.noteplus.util.NotificationHelper;
 import person.notfresh.noteplus.util.ReminderScheduler;
 import person.notfresh.noteplus.util.SearchIndexInitWorker;
 import person.notfresh.noteplus.util.StringUtil;
+import person.notfresh.noteplus.util.TextCommandProcessor;
 import person.notfresh.noteplus.util.DisplayUtil;
 import person.notfresh.noteplus.util.ImageUtil;
 import person.notfresh.noteplus.ui.DateJumpDialog;
@@ -911,6 +912,7 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
      */
     private void saveMoment() {
         String content = momentEditText.getText().toString().trim();
+        content = TextCommandProcessor.processNewlines(content);
         if (content.isEmpty()) {
             Toast.makeText(this, "请输入内容", Toast.LENGTH_SHORT).show();
             return;
