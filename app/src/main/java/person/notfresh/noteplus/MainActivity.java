@@ -167,6 +167,8 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
 
     private EditText momentEditText;
     private Button saveButton;
+    private Handler autoConvertHandler;
+    private Runnable autoConvertRunnable;
     
     private ListView momentsListView;
 
@@ -366,6 +368,35 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                 return true;
             }
             return false;
+        });
+
+        // 初始化自动转换 Handler
+        autoConvertHandler = new Handler(Looper.getMainLooper());
+        autoConvertRunnable = new Runnable() {
+            @Override
+            public void run() {
+                // 先处理带"命令"的命令
+                convertCommandText();
+                // 再处理不带命令的"换行"（高频使用）
+                convertQuickNewline();
+            }
+        };
+
+        // 设置输入框文本变化监听器，0.5秒无输入后自动转换"换行"
+        momentEditText.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                // 取消之前的延迟任务
+                autoConvertHandler.removeCallbacks(autoConvertRunnable);
+                // 延迟 500ms 后执行转换
+                autoConvertHandler.postDelayed(autoConvertRunnable, 500);
+            }
         });
 
         // 让输入框在进入时自动获得焦点并显示键盘
@@ -1074,6 +1105,105 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         // 清空选中音频
         selectedAudioItems.clear();
         updateSelectedAudioUi();
+
+        // 取消待执行的自动转换任务
+        if (autoConvertHandler != null && autoConvertRunnable != null) {
+            autoConvertHandler.removeCallbacks(autoConvertRunnable);
+        }
+    }
+
+    /**
+     * 处理"退格"命令（跟"换行"类似的处理方式）
+     * 末尾是"退格" → 删除"退格"2字 + 再往前删1个字符
+     */
+    private void convertCommandText() {
+        if (momentEditText == null) {
+            return;
+        }
+        String currentText = momentEditText.getText().toString();
+        if (currentText.isEmpty()) {
+            return;
+        }
+
+        int len = currentText.length();
+        if (len < 3) {
+            return;
+        }
+
+        String suffix2 = currentText.substring(len - 2);
+        String suffix3 = currentText.substring(len - 3);
+        String suffix4 = len >= 4 ? currentText.substring(len - 4) : "";
+
+        String newText = currentText;
+
+        // 检查末尾是否是"退格"相关
+        if (suffix3.equals("退格。") || suffix3.equals("退格，") || suffix3.equals("退格.")) {
+            // "退格。" → 删除3个字 + 再往前删1个 = 共删4个
+            newText = len > 3 ? currentText.substring(0, len - 4) : "";
+        } else if (suffix2.equals("退格")) {
+            // "退格" → 删除2个字 + 再往前删1个 = 共删3个
+            newText = len > 2 ? currentText.substring(0, len - 3) : "";
+        }
+
+        if (!currentText.equals(newText)) {
+            int selectionStart = momentEditText.getSelectionStart();
+            int selectionEnd = momentEditText.getSelectionEnd();
+            momentEditText.setText(newText);
+            int newLength = newText.length();
+            selectionStart = Math.min(selectionStart, newLength);
+            selectionEnd = Math.min(selectionEnd, newLength);
+            momentEditText.setSelection(selectionStart, selectionEnd);
+        }
+    }
+
+    /**
+     * 快速换行：处理不带"命令"的"换行"（高频使用）
+     */
+    private void convertQuickNewline() {
+        if (momentEditText == null) {
+            return;
+        }
+        String currentText = momentEditText.getText().toString();
+        if (currentText.isEmpty()) {
+            return;
+        }
+
+        int len = currentText.length();
+        // 检查末尾是否是"换行"或"换行符"
+        if (len < 2) {
+            return;
+        }
+
+        String suffix2 = currentText.substring(len - 2);
+        String suffix3 = len >= 3 ? currentText.substring(len - 3) : "";
+        String suffix4 = len >= 4 ? currentText.substring(len - 4) : "";
+
+        String newText = currentText;
+
+        // 优先匹配长的：换行符（3字）或换行符带标点（4字）
+        if (suffix4.equals("换行符。") || suffix4.equals("换行符，") || suffix4.equals("换行符.")) {
+            newText = currentText.substring(0, len - 4) + "\n";
+        } else if (suffix3.equals("换行符")) {
+            newText = currentText.substring(0, len - 3) + "\n";
+        } else if (suffix4.equals("换行。") || suffix4.equals("换行，") || suffix4.equals("换行.")) {
+            newText = currentText.substring(0, len - 4) + "\n";
+        } else if (suffix2.equals("换行")) {
+            newText = currentText.substring(0, len - 2) + "\n";
+        }
+
+        if (!currentText.equals(newText)) {
+            int selectionStart = momentEditText.getSelectionStart();
+            int selectionEnd = momentEditText.getSelectionEnd();
+            momentEditText.setText(newText);
+            int newLength = newText.length();
+            if (selectionStart > newLength) {
+                selectionStart = newLength;
+            }
+            if (selectionEnd > newLength) {
+                selectionEnd = newLength;
+            }
+            momentEditText.setSelection(selectionStart, selectionEnd);
+        }
     }
 
     private void handleWidgetIntent(Intent intent) {

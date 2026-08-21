@@ -69,6 +69,8 @@ public final class TextCommandProcessor {
             i++;
         }
 
-        return out.toString();
+        String result = out.toString();
+        android.util.Log.i("TextCommandProcessor", "output=[" + result + "]");
+        return result;
     }
 }
