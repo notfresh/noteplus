@@ -5,6 +5,7 @@ package person.notfresh.noteplus.util;
  *
  * 当前支持的命令：
  *  - "换行符" / "换行" → \n
+ *  - 末尾连续两个 "保存" + 一个标点（"保存保存。" "保存保存，" "保存保存!" 等）→ 触发保存动作
  *
  * 反斜杠 \ 用于转义：在它之后的下一个字符原样写入结果，
  * 不参与任何命令匹配。多个连续的 \ 两两抵消。
@@ -69,8 +70,6 @@ public final class TextCommandProcessor {
             i++;
         }
 
-        String result = out.toString();
-        android.util.Log.i("TextCommandProcessor", "output=[" + result + "]");
-        return result;
+        return out.toString();
     }
 }

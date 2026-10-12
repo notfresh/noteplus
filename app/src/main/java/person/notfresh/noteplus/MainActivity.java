@@ -1143,6 +1143,25 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         } else if (suffix2.equals("退格")) {
             // "退格" → 删除2个字 + 再往前删1个 = 共删3个
             newText = len > 2 ? currentText.substring(0, len - 3) : "";
+        } else if (suffix4.equals("保存保存。") || suffix4.equals("保存保存，")
+                || suffix4.equals("保存保存.") || suffix4.equals("保存保存,")
+                || suffix4.equals("保存保存!") || suffix4.equals("保存保存?")
+                || suffix4.equals("保存保存!") || suffix4.equals("保存保存！")
+                || suffix4.equals("保存保存？")) {
+            // "保存保存。" → 删除5字后立即触发保存
+            newText = currentText.substring(0, len - 5);
+            momentEditText.setText(newText);
+            momentEditText.setSelection(newText.length());
+            // 触发保存
+            saveMoment();
+            return;
+        } else if (suffix4.equals("保存保存")) {
+            // "保存保存"（4字、无标点）→ 删除4字后立即触发保存
+            newText = currentText.substring(0, len - 4);
+            momentEditText.setText(newText);
+            momentEditText.setSelection(newText.length());
+            saveMoment();
+            return;
         }
 
         if (!currentText.equals(newText)) {
