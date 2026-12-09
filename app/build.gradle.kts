@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.Exec
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -10,8 +12,8 @@ android {
         applicationId = "person.notfresh.noteplusv2"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.1"
+        versionCode = 2
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -32,6 +34,16 @@ android {
     buildFeatures {
         viewBinding = true
     }
+}
+
+// 每次构建前从 git 提交历史重新生成 assets/changelog.txt
+// (「关于」弹窗的更新日志,单一来源 = git log;产物不进 git)
+tasks.register<Exec>("genChangelog") {
+    workingDir = rootDir
+    commandLine("python3", "scripts/gen_changelog.py")
+}
+tasks.named("preBuild") {
+    dependsOn("genChangelog")
 }
 
 dependencies {

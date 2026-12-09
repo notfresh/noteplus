@@ -116,6 +116,7 @@ import person.notfresh.noteplus.util.StringUtil;
 import person.notfresh.noteplus.util.TextCommandProcessor;
 import person.notfresh.noteplus.util.DisplayUtil;
 import person.notfresh.noteplus.util.ImageUtil;
+import person.notfresh.noteplus.ui.AboutDialog;
 import person.notfresh.noteplus.ui.DateJumpDialog;
 import person.notfresh.noteplus.ui.ImagePreviewDialog;
 import person.notfresh.noteplus.core.model.Note;
@@ -3250,11 +3251,7 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     }
 
     private void showAboutDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("关于");
-        builder.setMessage("NotePlus\n版本: 1.1\n\n一个简洁的笔记应用");
-        builder.setPositiveButton("确定", null);
-        builder.show();
+        AboutDialog.show(this);
     }
 
     private void showDataManagementDialog() {

@@ -15,3 +15,6 @@
 local.properties
 dev.md
 .worktrees/
+
+# genChangelog 产物(构建时从 git 提交历史重新生成)
+app/src/main/assets/changelog.txt
