@@ -116,6 +116,7 @@ import person.notfresh.noteplus.util.StringUtil;
 import person.notfresh.noteplus.util.TextCommandProcessor;
 import person.notfresh.noteplus.util.DisplayUtil;
 import person.notfresh.noteplus.util.ImageUtil;
+import person.notfresh.noteplus.util.InputAreaPositioner;
 import person.notfresh.noteplus.ui.AboutDialog;
 import person.notfresh.noteplus.ui.DateJumpDialog;
 import person.notfresh.noteplus.ui.ImagePreviewDialog;
@@ -340,6 +341,9 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         String currentProject = projectManager != null ? projectManager.getCurrentProject() : "default";
         searchManager = SearchManager.getInstance(this, dbHelper, projectManager, currentProject);
         initSearchUi();
+
+        // 应用输入区位置(顶部 / 底部)
+        applyInputAreaPosition();
 
         // 检查索引是否存在且版本匹配
         if (!searchManager.isIndexReady()) {
@@ -3174,6 +3178,18 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     }
 
     /**
+     * 应用输入区位置(顶部 / 底部)。
+     * 启动时调用一次;全局设置保存后立即调用一次。
+     */
+    private void applyInputAreaPosition() {
+        LinearLayout rootContainer = findViewById(R.id.rootContainer);
+        View inputArea = findViewById(R.id.inputAreaContainer);
+        View listAnchor = findViewById(R.id.momentsListView);
+        InputAreaPositioner.apply(rootContainer, inputArea, listAnchor,
+                InputAreaPositioner.readPosition(this));
+    }
+
+    /**
      * 显示全局设置对话框
      */
     private void showGlobalSettingsDialog() {
@@ -3211,6 +3227,13 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         int scopeIndex = currentScope.equals(NoteDbHelper.SCOPE_ALL) ? 1 : 0;
         spinnerStatisticsScope.setSelection(scopeIndex);
 
+        // 输入区位置下拉框(顶部 / 底部)
+        Spinner spinnerInputAreaPosition = settingsView.findViewById(R.id.spinnerInputAreaPosition);
+        ArrayAdapter<String> positionAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, InputAreaPositioner.POSITION_LABELS);
+        spinnerInputAreaPosition.setAdapter(positionAdapter);
+        spinnerInputAreaPosition.setSelection(InputAreaPositioner.indexOf(InputAreaPositioner.readPosition(this)));
+
         // 关于按钮
         Button buttonAbout = settingsView.findViewById(R.id.buttonAbout);
         buttonAbout.setOnClickListener(v -> showAboutDialog());
@@ -3242,6 +3265,12 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             String scope = spinnerStatisticsScope.getSelectedItemPosition() == 0 ?
                     NoteDbHelper.SCOPE_PROJECT : NoteDbHelper.SCOPE_ALL;
             dbHelper.saveSetting(NoteDbHelper.KEY_STATISTICS_SCOPE, scope);
+
+            // 保存输入区位置并立即生效(顶部 / 底部)
+            String inputAreaPosition = InputAreaPositioner.positionAt(
+                    spinnerInputAreaPosition.getSelectedItemPosition());
+            InputAreaPositioner.savePosition(this, inputAreaPosition);
+            applyInputAreaPosition();
 
             Toast.makeText(this, "全局设置已保存", Toast.LENGTH_SHORT).show();
         });

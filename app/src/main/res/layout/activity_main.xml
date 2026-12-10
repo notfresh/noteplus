@@ -1,270 +1,284 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:app="http://schemas.android.com/apk/res-auto"
-	android:layout_width="match_parent"
-	android:layout_height="match_parent"
-	android:orientation="vertical">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
-	<androidx.appcompat.widget.Toolbar
-		android:id="@+id/toolbar"
-		android:layout_width="match_parent"
-		android:layout_height="?attr/actionBarSize"
-		android:background="?attr/colorPrimary"
-		android:elevation="4dp"
-		android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
-		app:title="时间戳记录" />
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/colorPrimary"
+        android:elevation="4dp"
+        android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
+        app:title="时间戳记录" />
 
-	<LinearLayout
-		android:id="@+id/searchContainer"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:orientation="horizontal"
-		android:padding="8dp"
-		android:visibility="gone">
+    <LinearLayout
+        android:id="@+id/searchContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
 
-		<EditText
-			android:id="@+id/searchEditText"
-			android:layout_width="0dp"
-			android:layout_height="wrap_content"
-			android:layout_weight="1"
-			android:hint="搜索笔记内容"
-			android:imeOptions="actionSearch"
-			android:inputType="text"
-			android:maxLines="1"
-			android:padding="12dp" />
+        <EditText
+            android:id="@+id/searchEditText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="搜索笔记内容"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:padding="12dp" />
 
-		<ImageButton
-			android:id="@+id/searchCloseButton"
-			android:layout_width="40dp"
-			android:layout_height="40dp"
-			android:layout_marginStart="8dp"
-			android:background="?attr/selectableItemBackgroundBorderless"
-			android:contentDescription="清空搜索关键词"
-			android:src="@android:drawable/ic_menu_close_clear_cancel" />
-	</LinearLayout>
+        <ImageButton
+            android:id="@+id/searchCloseButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="清空搜索关键词"
+            android:src="@android:drawable/ic_menu_close_clear_cancel" />
+    </LinearLayout>
 
-	<LinearLayout
-		android:id="@+id/inputContainer"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:orientation="horizontal"
-		android:padding="8dp">
+    <!--
+        输入区(整块):输入框 + 时间区间 + 花费 + 标签/语音/图片
+        默认放在顶部(原始位置);用户在「全局设置」里改成"下沉"时,
+        由 InputAreaPositioner 把这一整块挪到根布局末尾(列表之下)。
+        整块包成一个容器 = 挪动时只动一个 View,内部顺序另行调整。
+    -->
+    <LinearLayout
+        android:id="@+id/inputAreaContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-		<EditText
-			android:id="@+id/momentEditText"
-			android:layout_width="0dp"
-			android:layout_height="wrap_content"
-			android:layout_weight="1"
-			android:hint="现在你在做什么?想什么?"
-			android:inputType="textMultiLine"
-			android:maxLines="3"
-			android:minLines="1"
-			android:padding="12dp" />
+        <LinearLayout
+            android:id="@+id/inputContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:padding="8dp">
 
-		<ImageButton
-			android:id="@+id/expandButton"
-			android:layout_width="32dp"
-			android:layout_height="32dp"
-			android:layout_gravity="top"
-			android:layout_marginStart="4dp"
-			android:layout_marginTop="8dp"
-			android:background="?attr/selectableItemBackgroundBorderless"
-			android:contentDescription="切换输入模式"
-			android:src="@drawable/ic_expand"
-			android:alpha="0.6"
-			android:tint="#757575" />
+            <EditText
+                android:id="@+id/momentEditText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="现在你在做什么?想什么?"
+                android:inputType="textMultiLine"
+                android:maxLines="3"
+                android:minLines="1"
+                android:padding="12dp" />
 
-		<Button
-			android:id="@+id/saveButton"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_marginStart="4dp"
-			android:text="保存" />
-	</LinearLayout>
+            <ImageButton
+                android:id="@+id/expandButton"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="top"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="切换输入模式"
+                android:src="@drawable/ic_expand"
+                android:alpha="0.6"
+                android:tint="#757575" />
 
-	<!-- 时间区间布局 -->
-	<LinearLayout
-		android:id="@+id/timeRangeContainer"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:orientation="vertical"
-		android:padding="8dp">
+            <Button
+                android:id="@+id/saveButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="保存" />
+        </LinearLayout>
 
-		<LinearLayout
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:orientation="horizontal">
+        <!-- 时间区间布局 -->
+        <LinearLayout
+            android:id="@+id/timeRangeContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="8dp">
 
-			<TextView
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:text="开始: " />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
 
-			<TextView
-				android:id="@+id/startTimeText"
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:background="@drawable/simple_background"
-				android:padding="8dp"
-				android:text="点击选择" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="开始: " />
 
-			<TextView
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:text=" 结束: " />
+                <TextView
+                    android:id="@+id/startTimeText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/simple_background"
+                    android:padding="8dp"
+                    android:text="点击选择" />
 
-			<TextView
-				android:id="@+id/endTimeText"
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:background="@drawable/simple_background"
-				android:padding="8dp"
-				android:text="点击选择" />
-		</LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=" 结束: " />
 
-	</LinearLayout>
+                <TextView
+                    android:id="@+id/endTimeText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/simple_background"
+                    android:padding="8dp"
+                    android:text="点击选择" />
+            </LinearLayout>
 
-	<!-- 花费输入布局（独立容器，不受时间区间隐藏影响） -->
-	<LinearLayout
-		android:id="@+id/costContainer"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:orientation="horizontal"
-		android:padding="8dp">
+        </LinearLayout>
 
-		<TextView
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:text="花费: " />
+        <!-- 花费输入布局（独立容器，不受时间区间隐藏影响） -->
+        <LinearLayout
+            android:id="@+id/costContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:padding="8dp">
 
-		<EditText
-			android:id="@+id/costEditText"
-			android:layout_width="0dp"
-			android:layout_height="wrap_content"
-			android:layout_weight="1"
-			android:hint="0.00"
-			android:inputType="numberDecimal"
-			android:background="@drawable/simple_background"
-			android:padding="8dp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="花费: " />
 
-	</LinearLayout>
+            <EditText
+                android:id="@+id/costEditText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="0.00"
+                android:inputType="numberDecimal"
+                android:background="@drawable/simple_background"
+                android:padding="8dp" />
 
-	<!-- 标签布局 -->
-	<LinearLayout
-		android:id="@+id/tagContainer"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:orientation="vertical"
-		android:padding="8dp">
+        </LinearLayout>
 
-		<!-- 已有标签显示区域 -->
-		<com.google.android.material.chip.ChipGroup
-			android:id="@+id/tagChipGroup"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content" />
+        <!-- 标签布局 -->
+        <LinearLayout
+            android:id="@+id/tagContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="8dp">
 
-		<!-- 操作按钮行：语音、图片、添加标签 -->
-		<LinearLayout
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:orientation="horizontal"
-			android:layout_marginTop="4dp"
-			android:gravity="center_vertical">
+            <!-- 已有标签显示区域 -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/tagChipGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
-			<!-- 麦克风按钮（语音输入） -->
-			<ImageButton
-				android:id="@+id/voiceInputButton"
-				android:layout_width="32dp"
-				android:layout_height="32dp"
-				android:background="?attr/selectableItemBackgroundBorderless"
-				android:contentDescription="语音输入"
-				android:src="@drawable/ic_mic"
-				android:alpha="0.6"
-				android:tint="#757575" />
+            <!-- 操作按钮行：语音、图片、添加标签 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical">
 
-			<!-- 图片按钮（图片记录） -->
-			<ImageButton
-				android:id="@+id/imageInputButton"
-				android:layout_width="32dp"
-				android:layout_height="32dp"
-				android:layout_marginStart="8dp"
-				android:background="?attr/selectableItemBackgroundBorderless"
-				android:contentDescription="添加图片"
-				android:src="@drawable/ic_image"
-				android:alpha="0.6"
-				android:tint="#757575" />
+                <!-- 麦克风按钮（语音输入） -->
+                <ImageButton
+                    android:id="@+id/voiceInputButton"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="语音输入"
+                    android:src="@drawable/ic_mic"
+                    android:alpha="0.6"
+                    android:tint="#757575" />
 
-			<!-- 添加标签按钮 -->
-			<Button
-				android:id="@+id/addTagButton"
-				android:layout_width="wrap_content"
-				android:layout_height="40dp"
-				android:layout_marginStart="8dp"
-				android:text="添加标签"
-				android:textSize="14sp"
-				android:minWidth="0dp"
-				android:paddingStart="12dp"
-				android:paddingEnd="12dp" />
-		</LinearLayout>
+                <!-- 图片按钮（图片记录） -->
+                <ImageButton
+                    android:id="@+id/imageInputButton"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="8dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="添加图片"
+                    android:src="@drawable/ic_image"
+                    android:alpha="0.6"
+                    android:tint="#757575" />
 
-		<TextView
-			android:id="@+id/imageCountText"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:layout_marginTop="6dp"
-			android:textSize="12sp"
-			android:textColor="#757575"
-			android:visibility="gone" />
+                <!-- 添加标签按钮 -->
+                <Button
+                    android:id="@+id/addTagButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
+                    android:text="添加标签"
+                    android:textSize="14sp"
+                    android:minWidth="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp" />
+            </LinearLayout>
 
-		<HorizontalScrollView
-			android:id="@+id/selectedImagesScroll"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:layout_marginTop="4dp"
-			android:scrollbars="none"
-			android:visibility="gone">
+            <TextView
+                android:id="@+id/imageCountText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textSize="12sp"
+                android:textColor="#757575"
+                android:visibility="gone" />
 
-			<LinearLayout
-				android:id="@+id/selectedImagesContainer"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:orientation="horizontal" />
-		</HorizontalScrollView>
+            <HorizontalScrollView
+                android:id="@+id/selectedImagesScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:scrollbars="none"
+                android:visibility="gone">
 
-		<TextView
-			android:id="@+id/audioCountText"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:layout_marginTop="6dp"
-			android:textSize="12sp"
-			android:textColor="#757575"
-			android:visibility="gone" />
+                <LinearLayout
+                    android:id="@+id/selectedImagesContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
 
-		<LinearLayout
-			android:id="@+id/selectedAudiosContainer"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:layout_marginTop="4dp"
-			android:orientation="vertical" />
-	</LinearLayout>
+            <TextView
+                android:id="@+id/audioCountText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textSize="12sp"
+                android:textColor="#757575"
+                android:visibility="gone" />
 
-	<ListView
-		android:id="@+id/momentsListView"
-		android:layout_width="match_parent"
-		android:layout_height="0dp"
-		android:layout_weight="1"
-		android:divider="@android:color/darker_gray"
-		android:dividerHeight="1dp" />
+            <LinearLayout
+                android:id="@+id/selectedAudiosContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </LinearLayout>
 
-	<ListView
-		android:id="@+id/searchResultListView"
-		android:layout_width="match_parent"
-		android:layout_height="0dp"
-		android:layout_weight="1"
-		android:divider="@android:color/darker_gray"
-		android:dividerHeight="1dp"
-		android:visibility="gone" />
+    <ListView
+        android:id="@+id/momentsListView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@android:color/darker_gray"
+        android:dividerHeight="1dp" />
+
+    <ListView
+        android:id="@+id/searchResultListView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@android:color/darker_gray"
+        android:dividerHeight="1dp"
+        android:visibility="gone" />
 
 </LinearLayout>
