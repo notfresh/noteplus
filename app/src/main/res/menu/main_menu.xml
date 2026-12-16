@@ -41,6 +41,13 @@
         android:visible="false" />
 
     <item
+        android:id="@+id/action_copy_to_project"
+        android:title="复制到项目"
+        android:icon="@drawable/ic_copy"
+        app:showAsAction="always"
+        android:visible="false" />
+
+    <item
         android:id="@+id/action_merge_notes"
         android:title="合并"
         app:showAsAction="always"

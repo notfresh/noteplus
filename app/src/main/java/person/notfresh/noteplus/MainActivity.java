@@ -123,6 +123,7 @@ import person.notfresh.noteplus.ui.ImagePreviewDialog;
 import person.notfresh.noteplus.core.model.Note;
 import person.notfresh.noteplus.manager.NoteListManager;
 import person.notfresh.noteplus.manager.INoteListCallback;
+import person.notfresh.noteplus.manager.NoteTransfer;
 import person.notfresh.noteplus.core.model.AudioAttachment;
 import person.notfresh.noteplus.widget.NoteWidgetUpdater;
 import person.notfresh.noteplus.widget.NoteWidgetProvider;
@@ -1414,6 +1415,7 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         // 获取多选相关菜单项的引用
         multiSelectMenuItem = menu.findItem(R.id.action_multi_select);
         MenuItem moveToProjectMenuItem = menu.findItem(R.id.action_move_to_project);
+        MenuItem copyToProjectMenuItem = menu.findItem(R.id.action_copy_to_project);
         MenuItem cancelMultiSelectMenuItem = menu.findItem(R.id.action_cancel_multi_select);
         MenuItem mergeNotesMenuItem = menu.findItem(R.id.action_merge_notes);
 
@@ -1441,9 +1443,12 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
 
         // 根据多选模式设置菜单项可见性
         if (isMultiSelectMode) {
-            // 多选模式下显示移动和取消多选菜单项
+            // 多选模式下显示移动、复制和取消多选菜单项
             if (moveToProjectMenuItem != null) {
                 moveToProjectMenuItem.setVisible(true);
+            }
+            if (copyToProjectMenuItem != null) {
+                copyToProjectMenuItem.setVisible(true);
             }
             if (cancelMultiSelectMenuItem != null) {
                 cancelMultiSelectMenuItem.setVisible(true);
@@ -1457,9 +1462,12 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             menu.findItem(R.id.action_export).setVisible(false);
             menu.findItem(R.id.action_import).setVisible(false);
         } else {
-            // 非多选模式下隐藏移动和取消多选菜单项
+            // 非多选模式下隐藏移动、复制和取消多选菜单项
             if (moveToProjectMenuItem != null) {
                 moveToProjectMenuItem.setVisible(false);
+            }
+            if (copyToProjectMenuItem != null) {
+                copyToProjectMenuItem.setVisible(false);
             }
             if (cancelMultiSelectMenuItem != null) {
                 cancelMultiSelectMenuItem.setVisible(false);
@@ -1662,6 +1670,9 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             return true;
         } else if (id == R.id.action_move_to_project) {
             showMoveToProjectDialog();
+            return true;
+        } else if (id == R.id.action_copy_to_project) {
+            showCopyToProjectDialog();
             return true;
         } else if (id == R.id.action_merge_notes) {
             showMergeConfirmDialog();
@@ -6297,7 +6308,33 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             Toast.makeText(this, "请先选择要移动的记录", Toast.LENGTH_SHORT).show();
             return;
         }
+        showTargetProjectPicker("选择目标项目", "没有其他项目可以移动",
+                targetProject -> showMoveConfirmationDialog(targetProject));
+    }
 
+    /**
+     * 显示复制到项目对话框
+     */
+    private void showCopyToProjectDialog() {
+        if (selectedNoteIds.isEmpty()) {
+            Toast.makeText(this, "请先选择要复制的记录", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        showTargetProjectPicker("选择目标项目", "没有其他项目可以复制",
+                targetProject -> showCopyConfirmationDialog(targetProject));
+    }
+
+    /**
+     * 弹出目标项目选择列表(移动 / 复制共用)。
+     *
+     * <p>选项目这一步两边完全一样,只有后续动作不同 —— 抽出来避免两处漂移。
+     *
+     * @param title        对话框标题
+     * @param emptyMessage 没有其它项目时的提示
+     * @param onPicked     选中目标项目后的回调
+     */
+    private void showTargetProjectPicker(String title, String emptyMessage,
+                                         java.util.function.Consumer<String> onPicked) {
         // 直接从projectManager获取项目列表（已排序）
         List<String> finalProjects = new ArrayList<>();
         try {
@@ -6311,21 +6348,21 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             e.printStackTrace();
             finalProjects.add("default");
         }
-        
+
         // 确保默认项目存在
         if (!finalProjects.contains("default")) {
             finalProjects.add("default");
         }
-        
+
         // 移除当前项目
         String currentProject = projectManager.getCurrentProject();
         finalProjects.remove(currentProject);
-        
+
         if (finalProjects.isEmpty()) {
-            Toast.makeText(this, "没有其他项目可以移动", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, emptyMessage, Toast.LENGTH_SHORT).show();
             return;
         }
-        
+
         String[] items = new String[finalProjects.size()];
         for (int i = 0; i < finalProjects.size(); i++) {
             String project = finalProjects.get(i);
@@ -6335,16 +6372,15 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                 items[i] = project;
             }
         }
-        
+
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("选择目标项目");
-        //builder.setMessage("将选中的 " + selectedNoteIds.size() + " 条记录移动到哪个项目？");
-        
+        builder.setTitle(title);
+
         builder.setItems(items, (dialog, which) -> {
             String targetProject = finalProjects.get(which);
-            showMoveConfirmationDialog(targetProject);
+            onPicked.accept(targetProject);
         });
-        
+
         builder.setNegativeButton("取消", null);
         builder.show();
     }
@@ -6356,11 +6392,27 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("确认移动");
         builder.setMessage("确定要将选中的 " + selectedNoteIds.size() + " 条记录移动到项目 \"" + targetProject + "\" 吗？");
-        
+
         builder.setPositiveButton("移动", (dialog, which) -> {
             moveNotesToProject(targetProject);
         });
-        
+
+        builder.setNegativeButton("取消", null);
+        builder.show();
+    }
+
+    /**
+     * 显示复制确认对话框
+     */
+    private void showCopyConfirmationDialog(String targetProject) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("确认复制");
+        builder.setMessage("确定要将选中的 " + selectedNoteIds.size() + " 条记录复制到项目 \"" + targetProject + "\" 吗？\n\n原项目的记录会保留。");
+
+        builder.setPositiveButton("复制", (dialog, which) -> {
+            copyNotesToProject(targetProject);
+        });
+
         builder.setNegativeButton("取消", null);
         builder.show();
     }
@@ -6707,15 +6759,41 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
 
     /**
      * 移动记录到指定项目
+     *
+     * <p>搬运逻辑在 {@link NoteTransfer}(移动 / 复制共用同一份实现),
+     * 这里只负责:进度提示 + 调引擎 + 刷新界面 + 重建搜索索引。
      */
     private void moveNotesToProject(String targetProject) {
+        transferNotesToProject(targetProject, true);
+    }
+
+    /**
+     * 复制记录到指定项目(源项目的记录保留)
+     */
+    private void copyNotesToProject(String targetProject) {
+        transferNotesToProject(targetProject, false);
+    }
+
+    /**
+     * 把选中的笔记搬到目标项目。
+     *
+     * @param targetProject 目标项目名
+     * @param move          true = 移动(删源笔记);false = 复制(保留源笔记)
+     */
+    private void transferNotesToProject(String targetProject, boolean move) {
+        final boolean isMove = move;
+        final String actionName = isMove ? "移动" : "复制";
+
         // 显示进度对话框
         ProgressDialog progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("正在移动记录...");
+        progressDialog.setMessage("正在" + actionName + "记录...");
         progressDialog.setCancelable(false);
         progressDialog.show();
-        
-        // 在后台线程执行移动操作
+
+        // 复制要保留源笔记;移动会删源笔记 —— 引擎按这个开关决定行为
+        final List<Long> noteIds = new ArrayList<>(selectedNoteIds);
+
+        // 在后台线程执行搬运操作
         new Thread(() -> {
             try {
                 // 获取目标项目的数据库Helper
@@ -6727,242 +6805,64 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                     });
                     return;
                 }
-                
-                SQLiteDatabase sourceDb = dbHelper.getReadableDatabase();
-                SQLiteDatabase targetDb = targetDbHelper.getWritableDatabase();
-                
-                int movedCount = 0;
-                int failedCount = 0;
-                
-                // 开始事务
-                targetDb.beginTransaction();
-                sourceDb.beginTransaction();
-                
-                try {
-                    for (Long noteId : selectedNoteIds) {
-                        try {
-                            // 1. 从源数据库获取记录信息
-                            Cursor noteCursor = sourceDb.query(
-                                NoteDbHelper.TABLE_NOTES,
-                                new String[]{"_id", NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_TIMESTAMP, NoteDbHelper.COLUMN_COST},
-                                "_id = ?",
-                                new String[]{String.valueOf(noteId)},
-                                null, null, null
-                            );
-                            
-                            if (noteCursor.moveToFirst()) {
+
+                // 移动:附件留在原处(路径不变),只需搬路径引用,省一次文件 IO
+                // 复制:必须物理复制文件,否则源笔记删掉后副本的图片也会没了
+                NoteTransfer.Result result = NoteTransfer.transfer(
+                        this, dbHelper, targetDbHelper, noteIds, isMove, !isMove);
+
+                final int finalSuccessCount = result.successCount;
+                final int finalFailedCount = result.failedCount;
+                final List<Long> finalNewNoteIds = new ArrayList<>(result.newNoteIds);
+
+                runOnUiThread(() -> {
+                    progressDialog.dismiss();
+
+                    String message = String.format("%s完成！成功%s %d 条记录到项目 \"%s\"",
+                            actionName, actionName, finalSuccessCount, targetProject);
+                    if (finalFailedCount > 0) {
+                        message += String.format("，失败 %d 条记录", finalFailedCount);
+                    }
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+
+                    // 更新搜索索引:副本在目标项目里,要用新 id 重新索引
+                    if (searchManager != null && finalSuccessCount > 0) {
+                        for (Long newNoteId : finalNewNoteIds) {
+                            Cursor noteCursor = targetDbHelper.getWritableDatabase().query(
+                                    NoteDbHelper.TABLE_NOTES,
+                                    new String[]{NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_TIMESTAMP},
+                                    NoteDbHelper.COLUMN_ID + "=?",
+                                    new String[]{String.valueOf(newNoteId)},
+                                    null, null, null);
+                            if (noteCursor != null && noteCursor.moveToFirst()) {
                                 String content = noteCursor.getString(noteCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
                                 long timestamp = noteCursor.getLong(noteCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_TIMESTAMP));
-                                double cost = noteCursor.getDouble(noteCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COST));
-                                
-                                // 2. 插入到目标数据库
-                                ContentValues values = new ContentValues();
-                                values.put(NoteDbHelper.COLUMN_CONTENT, content);
-                                values.put(NoteDbHelper.COLUMN_TIMESTAMP, timestamp);
-                                values.put(NoteDbHelper.COLUMN_COST, cost);
-                                
-                                long newNoteId = targetDb.insert(NoteDbHelper.TABLE_NOTES, null, values);
-                                
-                                if (newNoteId != -1) {
-                                    // 3. 复制时间范围
-                                    Cursor timeRangeCursor = dbHelper.getTimeRangesForNote(noteId);
-                                    if (timeRangeCursor.moveToFirst()) {
-                                        long startTime = timeRangeCursor.getLong(timeRangeCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_START_TIME));
-                                        long endTime = timeRangeCursor.getLong(timeRangeCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_END_TIME));
-                                        targetDbHelper.saveTimeRange(newNoteId, startTime, endTime);
-                                    }
-                                    timeRangeCursor.close();
-                                    
-                                    // 4. 复制标签关联
-                                    Cursor tagsCursor = dbHelper.getTagsForNote(noteId);
-                                    while (tagsCursor.moveToNext()) {
-                                        String tagName = tagsCursor.getString(tagsCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_TAG_NAME));
-                                        String tagColor = tagsCursor.getString(tagsCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_TAG_COLOR));
-                                        
-                                        // 检查目标项目中是否存在该标签
-                                        long tagId = targetDbHelper.getTagIdByName(tagName);
-                                        if (tagId == -1) {
-                                            // 创建新标签
-                                            tagId = targetDbHelper.addTag(tagName, tagColor);
-                                        }
-                                        if (tagId != -1) {
-                                            targetDbHelper.linkNoteToTag(newNoteId, tagId);
-                                        }
-                                    }
-                                    tagsCursor.close();
-                                    
-                                    // 5. 复制评论（追加内容）
-                                    // 由于评论可能有嵌套关系，需要维护ID映射
-                                    Map<Long, Long> commentIdMap = new HashMap<>();
-                                    Cursor commentsCursor = sourceDb.query(
-                                        NoteDbHelper.TABLE_NOTE_COMMENTS,
-                                        new String[]{
-                                            NoteDbHelper.COLUMN_COMMENT_ID,
-                                            NoteDbHelper.COLUMN_PARENT_COMMENT_ID,
-                                            NoteDbHelper.COLUMN_COMMENT_CONTENT,
-                                            NoteDbHelper.COLUMN_COMMENT_TIMESTAMP,
-                                            NoteDbHelper.COLUMN_COMMENT_COST
-                                        },
-                                        NoteDbHelper.COLUMN_COMMENT_NOTE_ID + " = ?",
-                                        new String[]{String.valueOf(noteId)},
-                                        null, null,
-                                        NoteDbHelper.COLUMN_COMMENT_TIMESTAMP + " ASC"  // 按时间正序，确保父评论先复制
-                                    );
-                                    
-                                    while (commentsCursor.moveToNext()) {
-                                        long oldCommentId = commentsCursor.getLong(
-                                            commentsCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COMMENT_ID));
-                                        int parentIdIndex = commentsCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_PARENT_COMMENT_ID);
-                                        String commentContent = commentsCursor.getString(
-                                            commentsCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COMMENT_CONTENT));
-                                        long commentTimestamp = commentsCursor.getLong(
-                                            commentsCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COMMENT_TIMESTAMP));
-                                        double commentCost = commentsCursor.getDouble(
-                                            commentsCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_COMMENT_COST));
-                                        
-                                        // 获取父评论ID（可能为NULL）
-                                        Long oldParentCommentId = null;
-                                        if (!commentsCursor.isNull(parentIdIndex)) {
-                                            oldParentCommentId = commentsCursor.getLong(parentIdIndex);
-                                        }
-                                        
-                                        // 映射父评论ID到新的ID
-                                        Long newParentCommentId = null;
-                                        if (oldParentCommentId != null) {
-                                            newParentCommentId = commentIdMap.get(oldParentCommentId);
-                                            // 如果找不到映射，说明数据有问题，跳过这条评论
-                                            if (newParentCommentId == null) {
-                                                continue;
-                                            }
-                                        }
-                                        
-                                        // 插入评论到目标数据库
-                                        ContentValues commentValues = new ContentValues();
-                                        commentValues.put(NoteDbHelper.COLUMN_COMMENT_NOTE_ID, newNoteId);
-                                        if (newParentCommentId != null) {
-                                            commentValues.put(NoteDbHelper.COLUMN_PARENT_COMMENT_ID, newParentCommentId);
-                                        }
-                                        commentValues.put(NoteDbHelper.COLUMN_COMMENT_CONTENT, commentContent);
-                                        commentValues.put(NoteDbHelper.COLUMN_COMMENT_TIMESTAMP, commentTimestamp);
-                                        commentValues.put(NoteDbHelper.COLUMN_COMMENT_COST, commentCost);
-                                        
-                                        long newCommentId = targetDb.insert(NoteDbHelper.TABLE_NOTE_COMMENTS, null, commentValues);
-                                        if (newCommentId != -1) {
-                                            // 保存ID映射
-                                            commentIdMap.put(oldCommentId, newCommentId);
-                                        }
-                                    }
-                                    commentsCursor.close();
-
-                                    // 5.1 删除源项目的评论
-                                    sourceDb.delete(
-                                            NoteDbHelper.TABLE_NOTE_COMMENTS,
-                                            NoteDbHelper.COLUMN_COMMENT_NOTE_ID + " = ?",
-                                            new String[]{String.valueOf(noteId)}
-                                    );
-
-                                    // 5.2 复制图片路径
-                                    List<String> imagePaths = dbHelper.getNoteImagePaths(noteId);
-                                    if (imagePaths != null && !imagePaths.isEmpty()) {
-                                        for (String imagePath : imagePaths) {
-                                            targetDbHelper.insertNoteImage(newNoteId, imagePath);
-                                        }
-                                    }
-
-                                    // 5.3 删除源项目的图片路径记录
-                                    sourceDb.delete(
-                                            NoteDbHelper.TABLE_NOTE_IMAGES,
-                                            NoteDbHelper.COLUMN_IMAGE_NOTE_ID + " = ?",
-                                            new String[]{String.valueOf(noteId)}
-                                    );
-
-                                    // 5.4 复制音频路径
-                                    List<AudioAttachment> audioItems = dbHelper.getNoteAudioItems(noteId);
-                                    if (audioItems != null && !audioItems.isEmpty()) {
-                                        for (AudioAttachment item : audioItems) {
-                                            if (item != null && item.getPath() != null) {
-                                                targetDbHelper.insertNoteAudio(newNoteId, item.getPath(), item.getDurationMs());
-                                            }
-                                        }
-                                    }
-
-                                    // 5.5 删除源项目的音频记录
-                                    sourceDb.delete(
-                                            NoteDbHelper.TABLE_NOTE_AUDIO,
-                                            NoteDbHelper.COLUMN_AUDIO_NOTE_ID + " = ?",
-                                            new String[]{String.valueOf(noteId)}
-                                    );
-                                    
-                                    // 6. 从源数据库删除记录
-                                    sourceDb.delete(NoteDbHelper.TABLE_NOTES, "_id = ?", new String[]{String.valueOf(noteId)});
-                                    
-                                    movedCount++;
-                                } else {
-                                    failedCount++;
-                                }
+                                searchManager.indexNote(newNoteId, content, timestamp, targetProject);
                             }
-                            noteCursor.close();
-                            
-                        } catch (Exception e) {
-                            failedCount++;
-                            e.printStackTrace();
+                            if (noteCursor != null) {
+                                noteCursor.close();
+                            }
                         }
                     }
-                    
-                    // 提交事务
-                    targetDb.setTransactionSuccessful();
-                    sourceDb.setTransactionSuccessful();
-                    
-                    final int finalMovedCount = movedCount;
-                    final int finalFailedCount = failedCount;
-                    
-                    runOnUiThread(() -> {
-                        progressDialog.dismiss();
 
-                        String message = String.format("移动完成！成功移动 %d 条记录到项目 \"%s\"", finalMovedCount, targetProject);
-                        if (finalFailedCount > 0) {
-                            message += String.format("，失败 %d 条记录", finalFailedCount);
-                        }
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-
-                        // 更新搜索索引（删除旧索引，用新项目名重建）
-                        if (searchManager != null && finalMovedCount > 0) {
-                            for (Long noteId : selectedNoteIds) {
-                                // 获取笔记内容并重新索引
-                                Cursor noteCursor = targetDbHelper.getWritableDatabase().query(
-                                        NoteDbHelper.TABLE_NOTES,
-                                        new String[]{NoteDbHelper.COLUMN_CONTENT, NoteDbHelper.COLUMN_TIMESTAMP},
-                                        NoteDbHelper.COLUMN_ID + "=?",
-                                        new String[]{String.valueOf(noteId)},
-                                        null, null, null
-                                );
-                                if (noteCursor != null && noteCursor.moveToFirst()) {
-                                    String content = noteCursor.getString(noteCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_CONTENT));
-                                    long timestamp = noteCursor.getLong(noteCursor.getColumnIndexOrThrow(NoteDbHelper.COLUMN_TIMESTAMP));
-                                    searchManager.indexNote(noteId, content, timestamp, targetProject);
-                                    noteCursor.close();
-                                }
-                            }
-                        }
-
-                        // 退出多选模式并隐藏已移动项（不重新查询）
+                    if (isMove) {
+                        // 移动:源项目的记录没了,隐藏已移动项(不重新查询)
                         Set<Long> movedIds = new HashSet<>(selectedNoteIds);
                         exitMultiSelectMode();
                         if (noteListManager != null) {
                             noteListManager.hideNotes(movedIds);
                         }
-                    });
-                    
-                } finally {
-                    targetDb.endTransaction();
-                    sourceDb.endTransaction();
-                }
-                
+                    } else {
+                        // 复制:源项目列表不变,但要退出多选模式(操作已完成)
+                        exitMultiSelectMode();
+                    }
+                });
+
             } catch (Exception e) {
                 e.printStackTrace();
                 runOnUiThread(() -> {
                     progressDialog.dismiss();
-                    Toast.makeText(this, "移动失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, actionName + "失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 });
             }
         }).start();
