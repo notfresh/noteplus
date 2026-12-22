@@ -74,5 +74,11 @@ public interface INoteListCallback {
      * @param noteId 笔记ID
      */
     void onRequestMoveToProject(long noteId);
+
+    /**
+     * 请求给单条笔记关联目标(补挂目标)
+     * @param noteId 笔记ID
+     */
+    void onRequestLinkGoal(long noteId);
 }
 

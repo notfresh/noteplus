@@ -100,27 +100,53 @@ public final class InputAreaPositioner {
      * @param listAnchor    笔记列表(momentsListView);顶部位置时输入区插在它之前
      */
     public static void apply(ViewGroup rootContainer, View inputArea, View listAnchor, String position) {
+        apply(rootContainer, inputArea, listAnchor, position, null);
+    }
+
+    /**
+     * 把输入区放到指定位置。
+     *
+     * <p><b>bottomAnchor</b>:底部位置时的落点父容器。传 null 时退回到 rootContainer 末尾
+     * (旧行为)。有底部 Tab 栏时必须传"记录区容器"(recordPanel)——
+     * 否则输入区会跑到 Tab 栏下面,被 Tab 栏盖住。
+     *
+     * @param rootContainer 根 LinearLayout(activity_main.xml 的 rootContainer)
+     * @param inputArea     输入区容器(inputAreaContainer)
+     * @param listAnchor    笔记列表(momentsListView);顶部位置时输入区插在它之前
+     * @param position      位置值
+     * @param bottomAnchor  底部位置的落点父容器(null = 用 rootContainer)
+     */
+    public static void apply(ViewGroup rootContainer, View inputArea, View listAnchor,
+                             String position, ViewGroup bottomAnchor) {
         if (rootContainer == null || inputArea == null || listAnchor == null) {
             return;
         }
         boolean wantBottom = POSITION_BOTTOM.equals(position);
 
-        // 先摘出来再插 —— 同一位置重复调用也不会抛 "already has a parent"
-        if (inputArea.getParent() == rootContainer) {
-            rootContainer.removeView(inputArea);
+        // 顶部位置:输入区在"记录区"里,插到列表之前 —— 恢复原始结构
+        if (!wantBottom) {
+            ViewGroup topParent = (inputArea.getParent() instanceof ViewGroup)
+                    ? (ViewGroup) inputArea.getParent() : rootContainer;
+            if (inputArea.getParent() != null) {
+                topParent.removeView(inputArea);
+            }
+            int index = topParent.indexOfChild(listAnchor);
+            topParent.addView(inputArea, index < 0 ? 0 : index);
+            if (inputArea instanceof LinearLayout) {
+                reorderInside((LinearLayout) inputArea, false);
+            }
+            return;
         }
 
-        if (wantBottom) {
-            // 沉底:放到根布局最后 = 屏幕最底部
-            rootContainer.addView(inputArea, rootContainer.getChildCount());
-        } else {
-            // 顶部:插到列表之前 —— 恢复原始结构
-            int index = rootContainer.indexOfChild(listAnchor);
-            rootContainer.addView(inputArea, index < 0 ? 0 : index);
+        // 沉底:落到 bottomAnchor 的末尾(有 Tab 栏时 = 记录区末尾 = 贴着 Tab 上沿)
+        ViewGroup target = bottomAnchor != null ? bottomAnchor : rootContainer;
+        if (inputArea.getParent() != null) {
+            ((ViewGroup) inputArea.getParent()).removeView(inputArea);
         }
+        target.addView(inputArea, target.getChildCount());
 
         if (inputArea instanceof LinearLayout) {
-            reorderInside((LinearLayout) inputArea, wantBottom);
+            reorderInside((LinearLayout) inputArea, true);
         }
     }
 

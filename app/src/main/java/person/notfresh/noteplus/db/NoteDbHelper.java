@@ -16,7 +16,7 @@ import person.notfresh.noteplus.util.DisplayUtil;
 public class NoteDbHelper extends SQLiteOpenHelper {
     private static final String TAG = "NoteDbHelper";
     private static final String DATABASE_NAME = "notes.db";
-    private static final int DATABASE_VERSION = 11;
+    private static final int DATABASE_VERSION = 12;
     private static volatile NoteDbHelper instance;
 
     public static NoteDbHelper getInstance(Context context) {
@@ -47,6 +47,22 @@ public class NoteDbHelper extends SQLiteOpenHelper {
     public static final String TABLE_NOTE_IMAGES = "note_images";
     public static final String TABLE_NOTE_AUDIO = "note_audio";
     public static final String TABLE_SEARCH_INDEX_STATUS = "search_index_status";
+    public static final String TABLE_GOALS = "goals";
+    public static final String TABLE_NOTE_GOALS = "note_goals";
+
+    // 目标表字段
+    public static final String COLUMN_GOAL_ID = "goal_id";
+    public static final String COLUMN_GOAL_NAME = "goal_name";
+    public static final String COLUMN_GOAL_DESCRIPTION = "goal_description";
+    public static final String COLUMN_GOAL_STATUS = "goal_status";
+    public static final String COLUMN_GOAL_CREATED_AT = "created_at";
+
+    // 笔记-目标关联表字段
+    public static final String COLUMN_LINK_ID = "link_id";
+    public static final String COLUMN_LINK_NOTE_ID = "note_id";
+    public static final String COLUMN_LINK_PROJECT_NAME = "project_name";
+    public static final String COLUMN_LINK_GOAL_ID = "goal_id";
+    public static final String COLUMN_LINK_CREATED_AT = "created_at";
 
     public static final String COLUMN_TAG_ID = "tag_id";
     public static final String COLUMN_TAG_NAME = "tag_name";
@@ -183,7 +199,26 @@ public class NoteDbHelper extends SQLiteOpenHelper {
                 + COLUMN_INDEX_NOTE_ID + " INTEGER PRIMARY KEY,"
                 + COLUMN_INDEXED_AT + " INTEGER NOT NULL,"
                 + "FOREIGN KEY (" + COLUMN_INDEX_NOTE_ID + ") REFERENCES " + TABLE_NOTES + "(" + COLUMN_ID + ") ON DELETE CASCADE"
-                + ")";
+                + ");";
+
+        // 目标表:目标是全局的,不归属任何项目
+        String CREATE_GOALS_TABLE = "CREATE TABLE " + TABLE_GOALS + "("
+                + COLUMN_GOAL_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + COLUMN_GOAL_NAME + " TEXT NOT NULL,"
+                + COLUMN_GOAL_DESCRIPTION + " TEXT DEFAULT '',"
+                + COLUMN_GOAL_STATUS + " TEXT NOT NULL DEFAULT 'active',"
+                + COLUMN_GOAL_CREATED_AT + " INTEGER NOT NULL"
+                + ");";
+
+        // 笔记-目标关联:note_id 只在单个项目库内唯一,所以必须带 project_name
+        String CREATE_NOTE_GOALS_TABLE = "CREATE TABLE " + TABLE_NOTE_GOALS + "("
+                + COLUMN_LINK_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + COLUMN_LINK_NOTE_ID + " INTEGER NOT NULL,"
+                + COLUMN_LINK_PROJECT_NAME + " TEXT NOT NULL,"
+                + COLUMN_LINK_GOAL_ID + " INTEGER NOT NULL,"
+                + COLUMN_LINK_CREATED_AT + " INTEGER NOT NULL,"
+                + "UNIQUE (" + COLUMN_LINK_NOTE_ID + ", " + COLUMN_LINK_PROJECT_NAME + ", " + COLUMN_LINK_GOAL_ID + ")"
+                + ");";
 
         database.execSQL(CREATE_TAGS_TABLE);
         database.execSQL(CREATE_TIME_RANGES_TABLE);
@@ -193,7 +228,9 @@ public class NoteDbHelper extends SQLiteOpenHelper {
         database.execSQL(CREATE_NOTE_IMAGES_TABLE);
         database.execSQL(CREATE_NOTE_AUDIO_TABLE);
         database.execSQL(CREATE_SEARCH_INDEX_STATUS_TABLE);
-        
+        database.execSQL(CREATE_GOALS_TABLE);
+        database.execSQL(CREATE_NOTE_GOALS_TABLE);
+
         // 创建索引
         database.execSQL("CREATE INDEX IF NOT EXISTS idx_note_comments_note_id ON " 
                 + TABLE_NOTE_COMMENTS + "(" + COLUMN_COMMENT_NOTE_ID + ")");
@@ -358,6 +395,50 @@ public class NoteDbHelper extends SQLiteOpenHelper {
                     + ")";
             db.execSQL(CREATE_SEARCH_INDEX_STATUS_TABLE);
         }
+
+        if (oldVersion < 12) {
+            // 目标表:目标是全局的,不归属任何项目
+            String CREATE_GOALS_TABLE = "CREATE TABLE IF NOT EXISTS " + TABLE_GOALS + "("
+                    + COLUMN_GOAL_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + COLUMN_GOAL_NAME + " TEXT NOT NULL,"
+                    + COLUMN_GOAL_DESCRIPTION + " TEXT DEFAULT '',"
+                    + COLUMN_GOAL_STATUS + " TEXT NOT NULL DEFAULT 'active',"
+                    + COLUMN_GOAL_CREATED_AT + " INTEGER NOT NULL"
+                    + ")";
+            db.execSQL(CREATE_GOALS_TABLE);
+
+            // 笔记-目标关联:note_id 只在单个项目库内唯一,所以必须带 project_name
+            String CREATE_NOTE_GOALS_TABLE = "CREATE TABLE IF NOT EXISTS " + TABLE_NOTE_GOALS + "("
+                    + COLUMN_LINK_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + COLUMN_LINK_NOTE_ID + " INTEGER NOT NULL,"
+                    + COLUMN_LINK_PROJECT_NAME + " TEXT NOT NULL,"
+                    + COLUMN_LINK_GOAL_ID + " INTEGER NOT NULL,"
+                    + COLUMN_LINK_CREATED_AT + " INTEGER NOT NULL,"
+                    + "UNIQUE (" + COLUMN_LINK_NOTE_ID + ", " + COLUMN_LINK_PROJECT_NAME + ", " + COLUMN_LINK_GOAL_ID + ")"
+                    + ")";
+            db.execSQL(CREATE_NOTE_GOALS_TABLE);
+
+            // 按目标查关联笔记(目标详情页要跨项目聚合)
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_note_goals_goal_id ON "
+                    + TABLE_NOTE_GOALS + "(" + COLUMN_LINK_GOAL_ID + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_note_goals_note_id ON "
+                    + TABLE_NOTE_GOALS + "(" + COLUMN_LINK_NOTE_ID + ", " + COLUMN_LINK_PROJECT_NAME + ")");
+        }
+    }
+
+    /**
+     * 降级处理。
+     *
+     * <p>v12 加了目标表。旧版本(≤11)装回来时,数据库版本比旧版高 → 不加这个会抛
+     * "Can't downgrade database from 12 to 11",用户装不上,等于回滚要卸载重装、丢全部笔记。
+     *
+     * <p>这里只把版本号降回去,目标表留在库里变成废表 —— 旧版不认它,也不碰它,
+     * 用户把版本升回来时数据还在。
+     */
+    @Override
+    public void onDowngrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // 目标表留着(旧版不认,不影响);只放行降级
+        Log.w(TAG, "数据库降级: " + oldVersion + " → " + newVersion + ",目标表保留为废表");
     }
 
     /**

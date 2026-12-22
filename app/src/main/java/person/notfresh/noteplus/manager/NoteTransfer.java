@@ -78,6 +78,23 @@ public final class NoteTransfer {
                                   List<Long> noteIds,
                                   boolean deleteSource,
                                   boolean copyFiles) {
+        return transfer(context, sourceHelper, targetHelper, noteIds, deleteSource, copyFiles, null, null);
+    }
+
+    /**
+     * 把笔记从源项目搬到目标项目(带目标关联迁移)。
+     *
+     * @param fromProject 源项目名(用于搬目标关联;null = 不搬目标关联)
+     * @param toProject   目标项目名
+     */
+    public static Result transfer(Context context,
+                                  NoteDbHelper sourceHelper,
+                                  NoteDbHelper targetHelper,
+                                  List<Long> noteIds,
+                                  boolean deleteSource,
+                                  boolean copyFiles,
+                                  String fromProject,
+                                  String toProject) {
         Result result = new Result();
         if (sourceHelper == null || targetHelper == null || noteIds == null) {
             return result;
@@ -101,6 +118,8 @@ public final class NoteTransfer {
                     if (newNoteId != -1) {
                         result.successCount++;
                         result.newNoteIds.add(newNoteId);
+                        // 目标关联跟着笔记走:复制 → 源关联保留、副本也挂;移动 → 关联改挂到新项目
+                        transferGoalLink(context, noteId, newNoteId, fromProject, toProject, deleteSource);
                         if (deleteSource) {
                             // 移动:删源笔记的关联数据(附件文件已在上面处理过)
                             deleteSourceNote(sourceDb, sourceHelper, noteId);
@@ -126,6 +145,34 @@ public final class NoteTransfer {
             }
         }
         return result;
+    }
+
+    /**
+     * 目标关联跟着笔记走。
+     *
+     * <p>移动:把关联行改挂到目标项目(源项目那边的行删掉,否则同一条笔记在两个项目里
+     * 各挂一次,统计翻倍)。
+     * <p>复制:源关联保留不动,给副本在目标项目里也挂一条。
+     *
+     * <p>目标关联存在全局库,不在项目库里 —— 所以走 GoalManager 而不是直接写库。
+     */
+    private static void transferGoalLink(Context context, long sourceNoteId, long targetNoteId,
+                                         String fromProject, String toProject,
+                                         boolean isMove) {
+        if (context == null || fromProject == null || toProject == null
+                || fromProject.isEmpty() || toProject.isEmpty()) {
+            return;
+        }
+        try {
+            GoalManager goalManager = GoalManager.getInstance(context);
+            if (isMove) {
+                goalManager.moveNoteLink(sourceNoteId, fromProject, toProject);
+            } else {
+                goalManager.copyNoteLink(sourceNoteId, fromProject, toProject);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "迁移目标关联失败", e);
+        }
     }
 
     /**

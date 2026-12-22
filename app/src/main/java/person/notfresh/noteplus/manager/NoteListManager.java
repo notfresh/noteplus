@@ -453,6 +453,12 @@ public class NoteListManager {
             // 笔记删除后，从索引中移除
             SearchManager.getInstance(context).deleteNoteIndex(noteId);
 
+            // 清掉这条笔记的目标关联(否则目标下会留着指向空笔记的关联行,统计虚高)
+            if (callback.getProjectManager() != null) {
+                GoalManager.getInstance(context).cleanupNoteLinks(
+                        noteId, callback.getProjectManager().getCurrentProject());
+            }
+
             Toast.makeText(context, "记录已删除", Toast.LENGTH_SHORT).show();
             
             // 保存当前滚动位置
@@ -2272,6 +2278,7 @@ public class NoteListManager {
         }
         optionList.add("转为评论");
         optionList.add(isPinned ? "取消置顶" : "置顶");
+        optionList.add("关联目标");
         optionList.add("移动到...");
         optionList.add("归档");
         if (deleteEnabled) {
@@ -2300,6 +2307,11 @@ public class NoteListManager {
                 case "置顶":
                 case "取消置顶":
                     togglePinNote(noteId);
+                    break;
+                case "关联目标":
+                    if (callback != null) {
+                        callback.onRequestLinkGoal(noteId);
+                    }
                     break;
                 case "移动到...":
                     if (callback != null) {

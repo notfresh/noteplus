@@ -39,12 +39,15 @@ public class ImportExportManager {
     private final Context context;
     private final NoteDbHelper dbHelper;
     private final ProjectContextManager projectManager;
+    /** 目标是全局的(凌驾于项目之上),导出导入都要带上它 */
+    private final GoalManager goalManager;
     private final SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
 
     public ImportExportManager(Context context, NoteDbHelper dbHelper, ProjectContextManager projectManager) {
         this.context = context;
         this.dbHelper = dbHelper;
         this.projectManager = projectManager;
+        this.goalManager = GoalManager.getInstance(context);
     }
 
     // ==================== 导出方法 ====================
@@ -139,6 +142,14 @@ public class ImportExportManager {
             }
             tagsCursor.close();
             noteObject.put("tags", tagsArray);
+            // 目标(全局的,只存目标名;导入时按名字重新关联)
+            long noteGoalId = goalManager.getGoalIdForNote(noteId, projectManager.getCurrentProject());
+            if (noteGoalId > 0) {
+                GoalManager.Goal noteGoal = goalManager.getGoal(noteGoalId);
+                if (noteGoal != null) {
+                    noteObject.put("goal", noteGoal.name);
+                }
+            }
             if (tagCount > 0) {
                 android.util.Log.d("NotePlusExport", "[writeJsonData] Added " + tagCount + " tags for note " + noteId);
             }
@@ -193,6 +204,17 @@ public class ImportExportManager {
         rootObject.put("projectName", projectManager.getCurrentProject());
         rootObject.put("exportDate", sdf.format(new Date()));
         rootObject.put("notes", notesArray);
+
+        // 目标定义(全局共享)—— 一起导出,导入时能还原目标
+        JSONArray goalsArray = new JSONArray();
+        for (GoalManager.Goal goal : goalManager.getGoals()) {
+            JSONObject goalObject = new JSONObject();
+            goalObject.put("name", goal.name);
+            goalObject.put("description", goal.description);
+            goalObject.put("status", goal.status);
+            goalsArray.put(goalObject);
+        }
+        rootObject.put("goals", goalsArray);
         android.util.Log.d("NotePlusExport", "[writeJsonData] Root object created, project: " + projectManager.getCurrentProject());
         
         // 写入数据
@@ -302,6 +324,15 @@ public class ImportExportManager {
                 tagsCursor.close();
                 noteObject.put("tags", tagsArray);
 
+                // 获取目标(目标是全局的,这里只存目标名,导入时按名字重新关联)
+                long goalId = goalManager.getGoalIdForNote(noteId, projectName);
+                if (goalId > 0) {
+                    GoalManager.Goal goal = goalManager.getGoal(goalId);
+                    if (goal != null) {
+                        noteObject.put("goal", goal.name);
+                    }
+                }
+
                 // 获取评论
                 Cursor commentsCursor = projectDbHelper.getCommentsForNote(noteId);
                 JSONArray commentsArray = new JSONArray();
@@ -346,6 +377,18 @@ public class ImportExportManager {
         }
 
         rootObject.put("projects", projectsObject);
+
+        // 目标(全局共享)—— 连目标定义一起导出,导入时能还原
+        JSONArray goalsArray = new JSONArray();
+        for (GoalManager.Goal goal : goalManager.getGoals()) {
+            JSONObject goalObject = new JSONObject();
+            goalObject.put("name", goal.name);
+            goalObject.put("description", goal.description);
+            goalObject.put("status", goal.status);
+            goalObject.put("createdAt", sdf.format(new Date(goal.createdAt)));
+            goalsArray.put(goalObject);
+        }
+        rootObject.put("goals", goalsArray);
 
         // 恢复当前项目
         projectManager.switchToProject(originalProject);
@@ -569,6 +612,25 @@ public class ImportExportManager {
         }
 
         // 单项目导入逻辑
+        // 先导入目标定义 —— 笔记导入时要按目标名找到目标 id
+        Map<String, Long> goalIdByName = new HashMap<>();
+        if (rootObject.has("goals")) {
+            JSONArray goalsArray = rootObject.getJSONArray("goals");
+            for (int i = 0; i < goalsArray.length(); i++) {
+                JSONObject goalObject = goalsArray.getJSONObject(i);
+                String goalName = goalObject.getString("name");
+                String goalDesc = goalObject.optString("description", "");
+                String goalStatus = goalObject.optString("status", GoalManager.STATUS_ACTIVE);
+                long goalId = goalManager.createGoal(goalName, goalDesc);
+                if (goalId > 0) {
+                    if (!GoalManager.STATUS_ACTIVE.equals(goalStatus)) {
+                        goalManager.updateGoal(goalId, null, null, goalStatus);
+                    }
+                    goalIdByName.put(goalName, goalId);
+                }
+            }
+        }
+
         JSONArray notesArray = rootObject.getJSONArray("notes");
 
         int importedCount = 0;
@@ -719,6 +781,25 @@ public class ImportExportManager {
         ImportResult result = new ImportResult(0, 0);
         JSONObject projectsObject = rootObject.getJSONObject("projects");
 
+        // 先导入目标定义 —— 笔记导入时要按目标名找到目标 id
+        Map<String, Long> goalIdByName = new HashMap<>();
+        if (rootObject.has("goals")) {
+            JSONArray goalsArray = rootObject.getJSONArray("goals");
+            for (int i = 0; i < goalsArray.length(); i++) {
+                JSONObject goalObject = goalsArray.getJSONObject(i);
+                String goalName = goalObject.getString("name");
+                String goalDesc = goalObject.optString("description", "");
+                String goalStatus = goalObject.optString("status", GoalManager.STATUS_ACTIVE);
+                long goalId = goalManager.createGoal(goalName, goalDesc);
+                if (goalId > 0) {
+                    if (!GoalManager.STATUS_ACTIVE.equals(goalStatus)) {
+                        goalManager.updateGoal(goalId, null, null, goalStatus);
+                    }
+                    goalIdByName.put(goalName, goalId);
+                }
+            }
+        }
+
         Iterator<String> projectKeys = projectsObject.keys();
         while (projectKeys.hasNext()) {
             String projectName = projectKeys.next();
@@ -770,6 +851,41 @@ public class ImportExportManager {
                         }
 
                         long newNoteId = db.insert(NoteDbHelper.TABLE_NOTES, null, noteValues);
+
+                        // 处理目标(按名字找 id —— 目标 id 是新库里的自增值,不能直接搬)
+                        if (noteObject.has("goal")) {
+                            String goalName = noteObject.getString("goal");
+                            Long goalId = goalIdByName.get(goalName);
+                            if (goalId == null) {
+                                // 备份里没有这个目标的定义 → 现场建一个
+                                long newGoalId = goalManager.createGoal(goalName, "");
+                                if (newGoalId > 0) {
+                                    goalIdByName.put(goalName, newGoalId);
+                                    goalId = newGoalId;
+                                }
+                            }
+                            if (goalId != null && goalId > 0) {
+                                goalManager.linkNoteToGoal(newNoteId,
+                                        projectManager.getCurrentProject(), goalId);
+                            }
+                        }
+
+                        // 处理目标(按名字找 id —— 目标 id 是新库里的自增值,不能直接搬)
+                        if (noteObject.has("goal")) {
+                            String goalName = noteObject.getString("goal");
+                            Long goalId = goalIdByName.get(goalName);
+                            if (goalId == null) {
+                                // 备份里没有这个目标的定义 → 现场建一个
+                                long newGoalId = goalManager.createGoal(goalName, "");
+                                if (newGoalId > 0) {
+                                    goalIdByName.put(goalName, newGoalId);
+                                    goalId = newGoalId;
+                                }
+                            }
+                            if (goalId != null && goalId > 0) {
+                                goalManager.linkNoteToGoal(newNoteId, projectName, goalId);
+                            }
+                        }
 
                         // 处理时间范围
                         if (noteObject.has("timeRange")) {

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="关联目标"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="?android:attr/textColorPrimary" />
+
+    <!-- 当前已关联的目标 -->
+    <TextView
+        android:id="@+id/goalPickerCurrentLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="当前目标"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:textColor="?android:attr/textColorSecondary" />
+
+    <TextView
+        android:id="@+id/goalPickerCurrent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:padding="12dp"
+        android:textSize="14sp"
+        android:text="未关联"
+        android:textColor="?android:attr/textColorPrimary"
+        android:background="@drawable/goal_card_background" />
+
+    <!-- 可选目标 -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="选择目标"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:textColor="?android:attr/textColorSecondary" />
+
+    <ListView
+        android:id="@+id/goalPickerListView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:minHeight="80dp"
+        android:maxHeight="260dp"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp" />
+
+    <TextView
+        android:id="@+id/goalPickerEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:padding="12dp"
+        android:text="还没有目标,先新建一个"
+        android:textSize="12sp"
+        android:visibility="gone"
+        android:textColor="?android:attr/textColorSecondary" />
+
+    <!-- 新建目标 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <EditText
+            android:id="@+id/goalPickerNewName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="新建目标名称"
+            android:inputType="text"
+            android:maxLines="1"
+            android:textSize="14sp"
+            android:padding="10dp"
+            android:background="@drawable/simple_background" />
+
+        <Button
+            android:id="@+id/goalPickerCreate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="新建"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+</LinearLayout>

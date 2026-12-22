@@ -124,6 +124,9 @@ import person.notfresh.noteplus.core.model.Note;
 import person.notfresh.noteplus.manager.NoteListManager;
 import person.notfresh.noteplus.manager.INoteListCallback;
 import person.notfresh.noteplus.manager.NoteTransfer;
+import person.notfresh.noteplus.manager.GoalManager;
+import person.notfresh.noteplus.ui.GoalPanel;
+import person.notfresh.noteplus.ui.GoalPickerDialog;
 import person.notfresh.noteplus.core.model.AudioAttachment;
 import person.notfresh.noteplus.widget.NoteWidgetUpdater;
 import person.notfresh.noteplus.widget.NoteWidgetProvider;
@@ -193,6 +196,20 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     private TextView audioCountText;
     private LinearLayout selectedAudiosContainer;
     private List<AudioAttachment> selectedAudioItems = new ArrayList<>();
+
+    // ---- 目标(全局共享,凌驾于项目之上)----
+    /** 输入区上当前选中的目标 id(-1 = 未选)。 */
+    private long selectedGoalId = -1;
+    /** 输入区上的目标 chip 相关控件。 */
+    private Button btnPickGoal;
+    private TextView goalChipSelected;
+    private ImageButton btnClearGoal;
+    /** 底部 Tab 栏。 */
+    private com.google.android.material.bottomnavigation.BottomNavigationView bottomNav;
+    /** 目标 Tab 的界面。 */
+    private person.notfresh.noteplus.ui.GoalPanel goalPanel;
+    /** 记录 Tab 的内容区(输入区在这里面,底部 Tab 栏在外面)。 */
+    private LinearLayout recordPanel;
 
     private MediaRecorder mediaRecorder;
     private boolean isRecording = false;
@@ -321,6 +338,10 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         
         // 设置添加标签按钮点击事件
         addTagButton.setOnClickListener(v -> showTagSelectionDialog());
+
+        // 初始化目标 chip 与底部 Tab 栏
+        initGoalChip();
+        initBottomNav();
 
         // 初始化花费输入框
         costEditText = findViewById(R.id.costEditText);
@@ -1011,6 +1032,13 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                 }
             }
 
+            // 关联目标:输入区上选的目标,跟这条笔记绑在一起
+            // (目标是全局的,笔记在项目库里 → 关联行必须带 project_name)
+            if (noteId > 0 && selectedGoalId > 0 && projectManager != null) {
+                GoalManager.getInstance(this)
+                        .linkNoteToGoal(noteId, projectManager.getCurrentProject(), selectedGoalId);
+            }
+
             if (noteId > 0 && selectedAudioItems != null && !selectedAudioItems.isEmpty()) {
                 for (AudioAttachment item : selectedAudioItems) {
                     if (item != null && item.getPath() != null) {
@@ -1103,6 +1131,10 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         // 清空选中标签
         selectedTags.clear();
         tagChipGroup.removeAllViews();
+
+        // 清空选中目标
+        selectedGoalId = -1;
+        updateGoalChipUI();
 
         // 清空选中图片
         selectedImagePaths.clear();
@@ -1403,11 +1435,26 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
      */
     private void updateTitle() {
         if (getSupportActionBar() != null) {
+            // 目标 Tab 的标题是「目标」;记录 Tab 显示当前项目名
+            if (isOnGoalTab()) {
+                getSupportActionBar().setTitle("目标");
+                return;
+            }
             String currentProject = projectManager.getCurrentProject();
             getSupportActionBar().setTitle(currentProject);
         }
     }
-    
+
+    /**
+     * 当前是否在目标 Tab。
+     */
+    private boolean isOnGoalTab() {
+        if (bottomNav == null) {
+            return false;
+        }
+        return bottomNav.getSelectedItemId() == R.id.tab_goal;
+    }
+
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main_menu, menu);
@@ -3196,8 +3243,165 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         LinearLayout rootContainer = findViewById(R.id.rootContainer);
         View inputArea = findViewById(R.id.inputAreaContainer);
         View listAnchor = findViewById(R.id.momentsListView);
+        // 底部落点是「记录区」而不是根布局 —— 否则输入区会跑到 Tab 栏底下被盖住
         InputAreaPositioner.apply(rootContainer, inputArea, listAnchor,
-                InputAreaPositioner.readPosition(this));
+                InputAreaPositioner.readPosition(this), recordPanel);
+    }
+
+    // ==================== 目标 ====================
+
+    /**
+     * 初始化输入区上的目标 chip。
+     */
+    private void initGoalChip() {
+        btnPickGoal = findViewById(R.id.btnPickGoal);
+        goalChipSelected = findViewById(R.id.goalChipSelected);
+        btnClearGoal = findViewById(R.id.btnClearGoal);
+
+        btnPickGoal.setOnClickListener(v -> showGoalPickerForInput());
+        btnClearGoal.setOnClickListener(v -> {
+            selectedGoalId = -1;
+            updateGoalChipUI();
+        });
+        updateGoalChipUI();
+    }
+
+    /**
+     * 初始化底部 Tab 栏(记录 / 目标)。
+     */
+    private void initBottomNav() {
+        bottomNav = findViewById(R.id.bottomNav);
+        recordPanel = findViewById(R.id.recordPanel);
+
+        goalPanel = new person.notfresh.noteplus.ui.GoalPanel(
+                this, findViewById(R.id.goalPanel), this::onGoalNoteClicked);
+        goalPanel.build();
+
+        bottomNav.setOnItemSelectedListener(item -> {
+            if (item.getItemId() == R.id.tab_goal) {
+                switchToGoalTab();
+            } else {
+                switchToRecordTab();
+            }
+            return true;
+        });
+
+        // 启动时默认在记录页
+        bottomNav.setSelectedItemId(R.id.tab_record);
+    }
+
+    /**
+     * 切到目标 Tab。
+     */
+    private void switchToGoalTab() {
+        if (recordPanel != null) {
+            recordPanel.setVisibility(View.GONE);
+        }
+        View goalPanelView = findViewById(R.id.goalPanel);
+        if (goalPanelView != null) {
+            goalPanelView.setVisibility(View.VISIBLE);
+        }
+        updateTitle();
+        if (goalPanel != null) {
+            goalPanel.refresh();
+        }
+    }
+
+    /**
+     * 切到记录 Tab。
+     */
+    private void switchToRecordTab() {
+        if (recordPanel != null) {
+            recordPanel.setVisibility(View.VISIBLE);
+        }
+        View goalPanelView = findViewById(R.id.goalPanel);
+        if (goalPanelView != null) {
+            goalPanelView.setVisibility(View.GONE);
+        }
+        updateTitle();
+    }
+
+    /**
+     * 从目标详情点某条记录 → 切回记录页并定位到那条笔记。
+     */
+    private void onGoalNoteClicked(long noteId, String projectName) {
+        // 跨项目 → 先切到那条笔记所在的项目
+        if (projectManager != null && projectName != null
+                && !projectName.equals(projectManager.getCurrentProject())) {
+            projectManager.switchToProject(projectName);
+            if (dbHelper != null) {
+                dbHelper.close();
+            }
+            dbHelper = projectManager.getCurrentDbHelper();
+            // NoteListManager 通过 callback.getDbHelper() 取库,换 dbHelper 后重载即可
+            if (noteListManager != null) {
+                noteListManager.loadNotes();
+            }
+            updateTitle();
+        }
+        switchToRecordTab();
+        if (bottomNav != null) {
+            bottomNav.setSelectedItemId(R.id.tab_record);
+        }
+        if (noteListManager != null && momentsListView != null) {
+            momentsListView.post(() -> noteListManager.scrollToNote(noteId));
+        }
+    }
+
+    /**
+     * 更新目标 chip 的显示。
+     */
+    private void updateGoalChipUI() {
+        if (goalChipSelected == null || btnClearGoal == null) {
+            return;
+        }
+        if (selectedGoalId <= 0) {
+            goalChipSelected.setVisibility(View.GONE);
+            btnClearGoal.setVisibility(View.GONE);
+            return;
+        }
+        GoalManager.Goal goal =
+                GoalManager.getInstance(this).getGoal(selectedGoalId);
+        if (goal == null) {
+            selectedGoalId = -1;
+            goalChipSelected.setVisibility(View.GONE);
+            btnClearGoal.setVisibility(View.GONE);
+            return;
+        }
+        goalChipSelected.setText("◎ " + goal.name);
+        goalChipSelected.setVisibility(View.VISIBLE);
+        btnClearGoal.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * 输入区的「◎ 选目标」按钮 → 给即将保存的新记录选目标。
+     */
+    private void showGoalPickerForInput() {
+        GoalPickerDialog.show(this, selectedGoalId, goalId -> {
+            selectedGoalId = goalId;
+            updateGoalChipUI();
+        });
+    }
+
+    /**
+     * 长按笔记的「关联目标」→ 给已有记录补挂目标。
+     */
+    private void showGoalPickerForNote(long noteId) {
+        GoalManager goalManager = GoalManager.getInstance(this);
+        String projectName = projectManager != null ? projectManager.getCurrentProject() : null;
+        long currentGoalId = goalManager.getGoalIdForNote(noteId, projectName);
+        GoalPickerDialog.show(this, currentGoalId, goalId -> {
+            if (goalId > 0) {
+                goalManager.linkNoteToGoal(noteId, projectName, goalId);
+                Toast.makeText(this, "已关联目标", Toast.LENGTH_SHORT).show();
+            } else {
+                goalManager.unlinkNoteFromGoal(noteId, projectName, -1);
+                Toast.makeText(this, "已解除目标关联", Toast.LENGTH_SHORT).show();
+            }
+            if (goalPanel != null) {
+                goalPanel.refresh();
+            }
+        });
     }
 
     /**
@@ -6809,7 +7013,8 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
                 // 移动:附件留在原处(路径不变),只需搬路径引用,省一次文件 IO
                 // 复制:必须物理复制文件,否则源笔记删掉后副本的图片也会没了
                 NoteTransfer.Result result = NoteTransfer.transfer(
-                        this, dbHelper, targetDbHelper, noteIds, isMove, !isMove);
+                        this, dbHelper, targetDbHelper, noteIds, isMove, !isMove,
+                        projectManager.getCurrentProject(), targetProject);
 
                 final int finalSuccessCount = result.successCount;
                 final int finalFailedCount = result.failedCount;
@@ -6935,6 +7140,11 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         }
         selectedNoteIds.add(noteId);
         showMoveToProjectDialog();
+    }
+
+    @Override
+    public void onRequestLinkGoal(long noteId) {
+        showGoalPickerForNote(noteId);
     }
     
     /**

@@ -15,6 +15,17 @@
         android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
         app:title="时间戳记录" />
 
+    <!--
+        记录 Tab 的内容区(输入区 + 笔记列表)。
+        底部 Tab 栏在它外面 —— 所以输入区沉底时是"贴着 Tab 上沿",不是贴着屏幕底。
+    -->
+    <LinearLayout
+        android:id="@+id/recordPanel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
     <LinearLayout
         android:id="@+id/searchContainer"
         android:layout_width="match_parent"
@@ -261,6 +272,58 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:orientation="vertical" />
+
+            <!--
+                目标 chip:目标是凌驾于项目之上的,记完当场挂上(1 步,不用开弹窗)。
+                默认收起成一个按钮 —— 输入区已经能配顶部/底部了,再摊平一排 chip 会占空间。
+            -->
+            <LinearLayout
+                android:id="@+id/goalChipRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <Button
+                    android:id="@+id/btnPickGoal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="◎ 选目标"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/goalChipSelected"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:textSize="12sp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:visibility="gone"
+                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:background="@drawable/goal_status_background" />
+
+                <ImageButton
+                    android:id="@+id/btnClearGoal"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="清除目标"
+                    android:src="@android:drawable/ic_menu_close_clear_cancel"
+                    android:alpha="0.6"
+                    android:visibility="gone" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
@@ -280,5 +343,24 @@
         android:divider="@android:color/darker_gray"
         android:dividerHeight="1dp"
         android:visibility="gone" />
+
+    </LinearLayout>
+
+    <!-- 目标 Tab 的内容区:目标列表 / 目标详情,同一区域切换,不嵌套弹窗 -->
+    <FrameLayout
+        android:id="@+id/goalPanel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <!-- 底部 Tab 栏:记录 / 目标 -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:menu="@menu/bottom_nav_menu"
+        app:labelVisibilityMode="labeled" />
 
 </LinearLayout>
