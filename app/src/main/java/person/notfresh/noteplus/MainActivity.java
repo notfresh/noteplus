@@ -1455,6 +1455,41 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         return bottomNav.getSelectedItemId() == R.id.tab_goal;
     }
 
+    /**
+     * 系统返回键。
+     *
+     * <p><b>为什么需要它</b>:目标 Tab 里有两层(列表 ↔ 详情),详情页把列表藏起来了。
+     * 没有返回通道的话,进到详情就出不来了 —— 这正是"进目标后回不来"的根因。
+     *
+     * <p><b>返回层级</b>:
+     * <ol>
+     *   <li>在目标详情页 → 回目标列表</li>
+     *   <li>在目标列表页 → 退回记录 Tab</li>
+     *   <li>在记录 Tab → 走系统默认(退到桌面)</li>
+     * </ol>
+     *
+     * <p>用 {@code onBackPressed()} 覆写而不是 {@code OnBackPressedDispatcher}:
+     * 这个 app 是 targetSdk 34 但没开 predictive back,系统返回键仍走这里;
+     * 引入 dispatcher 回调只为拦截一次返回,是多余的表面积。
+     */
+    @Override
+    public void onBackPressed() {
+        if (goalPanel != null && goalPanel.isShowingDetail()) {
+            // 详情页 → 回目标列表
+            goalPanel.showList();
+            return;
+        }
+        if (isOnGoalTab()) {
+            // 目标列表页 → 退回记录 Tab
+            switchToRecordTab();
+            if (bottomNav != null) {
+                bottomNav.setSelectedItemId(R.id.tab_record);
+            }
+            return;
+        }
+        super.onBackPressed();
+    }
+
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main_menu, menu);
@@ -3259,6 +3294,8 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         btnClearGoal = findViewById(R.id.btnClearGoal);
 
         btnPickGoal.setOnClickListener(v -> showGoalPickerForInput());
+        // 点已选的目标 chip → 也能改选(不用先点「选目标」)
+        goalChipSelected.setOnClickListener(v -> showGoalPickerForInput());
         btnClearGoal.setOnClickListener(v -> {
             selectedGoalId = -1;
             updateGoalChipUI();

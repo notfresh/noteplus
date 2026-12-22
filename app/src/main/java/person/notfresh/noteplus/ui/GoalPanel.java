@@ -106,6 +106,19 @@ public class GoalPanel {
                 noteClickListener.onGoalNoteClicked(ref.noteId, ref.projectName);
             }
         });
+
+        // 返回按钮 → 回目标列表(详情是唯一一处需要「上一层」的地方)
+        View btnBack = detailView.findViewById(R.id.btnGoalDetailBack);
+        btnBack.setOnClickListener(v -> showList());
+
+        // 编辑 → 打开目标编辑弹窗
+        TextView btnEdit = detailView.findViewById(R.id.btnGoalDetailEdit);
+        btnEdit.setOnClickListener(v -> {
+            GoalManager.Goal goal = goalManager.getGoal(currentGoalId);
+            if (goal != null) {
+                showGoalEditor(goal);
+            }
+        });
     }
 
     /**
@@ -133,6 +146,23 @@ public class GoalPanel {
             detailView.setVisibility(View.GONE);
         }
         refresh();
+    }
+
+    /**
+     * 当前是否停在目标详情页。
+     *
+     * <p>宿主(MainActivity)用它决定系统返回键的行为:在详情页 → 返回列表,
+     * 在列表页 → 退出应用。
+     */
+    public boolean isShowingDetail() {
+        return currentGoalId > 0;
+    }
+
+    /**
+     * 当前正在看的目标 id(-1 = 在列表页)。
+     */
+    public long getCurrentGoalId() {
+        return currentGoalId;
     }
 
     /**

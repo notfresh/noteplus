@@ -231,6 +231,57 @@
                     android:minWidth="0dp"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp" />
+
+                <!--
+                    选目标按钮:和「添加标签」同一行,不另起一行。
+                    目标是全局的(凌驾于项目之上),记完当场挂上 —— 1 步搞定。
+                -->
+                <Button
+                    android:id="@+id/btnPickGoal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="◎ 选目标"
+                    android:textSize="13sp" />
+
+                <!-- 已选目标:显示成 chip,点它可以改选 -->
+                <TextView
+                    android:id="@+id/goalChipSelected"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:textSize="12sp"
+                    android:maxWidth="110dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:visibility="gone"
+                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:background="@drawable/goal_status_background" />
+
+                <ImageButton
+                    android:id="@+id/btnClearGoal"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="清除目标"
+                    android:src="@android:drawable/ic_menu_close_clear_cancel"
+                    android:alpha="0.6"
+                    android:visibility="gone" />
+
+                <!-- 占位:把剩余空间推到右边,chip 紧跟在按钮后面 -->
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
             </LinearLayout>
 
             <TextView
@@ -273,57 +324,6 @@
                 android:layout_marginTop="4dp"
                 android:orientation="vertical" />
 
-            <!--
-                目标 chip:目标是凌驾于项目之上的,记完当场挂上(1 步,不用开弹窗)。
-                默认收起成一个按钮 —— 输入区已经能配顶部/底部了,再摊平一排 chip 会占空间。
-            -->
-            <LinearLayout
-                android:id="@+id/goalChipRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <Button
-                    android:id="@+id/btnPickGoal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:text="◎ 选目标"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/goalChipSelected"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:textSize="12sp"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:visibility="gone"
-                    android:textColor="?attr/colorOnPrimaryContainer"
-                    android:background="@drawable/goal_status_background" />
-
-                <ImageButton
-                    android:id="@+id/btnClearGoal"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginStart="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="清除目标"
-                    android:src="@android:drawable/ic_menu_close_clear_cancel"
-                    android:alpha="0.6"
-                    android:visibility="gone" />
-            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
