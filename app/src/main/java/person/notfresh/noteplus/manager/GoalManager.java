@@ -243,12 +243,14 @@ public class GoalManager {
         if (noteId <= 0 || projectName == null || projectName.isEmpty()) {
             return -1;
         }
+        // 注意:第 8 个参数是 limit,框架会自动拼成 "LIMIT <limit>" ——
+        // 这里传 "LIMIT 1" 会拼成 "LIMIT LIMIT 1" 直接语法报错(1.7 闪退就是这个)。
         Cursor cursor = globalDb.getReadableDatabase().query(
                 NoteDbHelper.TABLE_NOTE_GOALS,
                 new String[]{NoteDbHelper.COLUMN_LINK_GOAL_ID},
                 NoteDbHelper.COLUMN_LINK_NOTE_ID + " = ? AND " + NoteDbHelper.COLUMN_LINK_PROJECT_NAME + " = ?",
                 new String[]{String.valueOf(noteId), projectName},
-                null, null, null, "LIMIT 1");
+                null, null, null, "1");
         if (cursor == null || !cursor.moveToFirst()) {
             if (cursor != null) {
                 cursor.close();

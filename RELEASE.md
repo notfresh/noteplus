@@ -1,5 +1,13 @@
 # 版本号
 
+## v1.8
+
+- 修复:长按笔记「关联目标」点击闪退
+  - 根因:`query()` 第 8 个参数是 limit **值**,框架自动拼 "LIMIT " 前缀。
+    之前传了 "LIMIT 1",被拼成 `LIMIT LIMIT 1` → SQLite 语法错误
+  - 全项目扫了一遍带 limit 的 query,只有这一处写错,已改
+  - 加了回归测试 `LimitParameterTest`,钉死这个坑
+
 ## v1.7
 
 - 新增:崩溃现场自动捕获
