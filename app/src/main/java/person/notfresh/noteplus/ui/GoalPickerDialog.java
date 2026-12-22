@@ -1,6 +1,8 @@
 package person.notfresh.noteplus.ui;
 
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -46,6 +48,33 @@ public final class GoalPickerDialog {
      * @param listener     选择回调
      */
     public static void show(Context context, long currentGoalId, OnGoalPickedListener listener) {
+        try {
+            showInternal(context, currentGoalId, listener);
+        } catch (Throwable t) {
+            // 弹窗这块出过崩溃 —— 现场复制到剪贴板,别让用户对着白屏。
+            android.util.Log.e("GoalPickerDialog", "目标选择弹窗出错", t);
+            copyToClipboard(context, t);
+            Toast.makeText(context, "出错了,异常信息已复制到剪贴板", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * 把异常栈复制到剪贴板。
+     */
+    private static void copyToClipboard(Context context, Throwable t) {
+        try {
+            ClipboardManager cm =
+                    (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("NotePlus异常",
+                        person.notfresh.noteplus.util.CrashReporter.describe(context, t)));
+            }
+        } catch (Throwable ignored) {
+            // 剪贴板都写不了就算了
+        }
+    }
+
+    private static void showInternal(Context context, long currentGoalId, OnGoalPickedListener listener) {
         final GoalManager goalManager = GoalManager.getInstance(context);
         View dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_goal_picker, null);
         ListView goalListView = dialogView.findViewById(R.id.goalPickerListView);

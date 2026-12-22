@@ -110,6 +110,7 @@ import person.notfresh.noteplus.core.TimeRangeFilter;
 import person.notfresh.noteplus.core.model.Comment;
 
 import person.notfresh.noteplus.util.NotificationHelper;
+import person.notfresh.noteplus.util.CrashReporter;
 import person.notfresh.noteplus.util.ReminderScheduler;
 import person.notfresh.noteplus.util.SearchIndexInitWorker;
 import person.notfresh.noteplus.util.StringUtil;
@@ -3424,21 +3425,45 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
      * 长按笔记的「关联目标」→ 给已有记录补挂目标。
      */
     private void showGoalPickerForNote(long noteId) {
-        GoalManager goalManager = GoalManager.getInstance(this);
-        String projectName = projectManager != null ? projectManager.getCurrentProject() : null;
-        long currentGoalId = goalManager.getGoalIdForNote(noteId, projectName);
-        GoalPickerDialog.show(this, currentGoalId, goalId -> {
-            if (goalId > 0) {
-                goalManager.linkNoteToGoal(noteId, projectName, goalId);
-                Toast.makeText(this, "已关联目标", Toast.LENGTH_SHORT).show();
-            } else {
-                goalManager.unlinkNoteFromGoal(noteId, projectName, -1);
-                Toast.makeText(this, "已解除目标关联", Toast.LENGTH_SHORT).show();
+        try {
+            GoalManager goalManager = GoalManager.getInstance(this);
+            String projectName = projectManager != null ? projectManager.getCurrentProject() : null;
+            long currentGoalId = goalManager.getGoalIdForNote(noteId, projectName);
+            GoalPickerDialog.show(this, currentGoalId, goalId -> {
+                if (goalId > 0) {
+                    goalManager.linkNoteToGoal(noteId, projectName, goalId);
+                    Toast.makeText(this, "已关联目标", Toast.LENGTH_SHORT).show();
+                } else {
+                    goalManager.unlinkNoteFromGoal(noteId, projectName, -1);
+                    Toast.makeText(this, "已解除目标关联", Toast.LENGTH_SHORT).show();
+                }
+                if (goalPanel != null) {
+                    goalPanel.refresh();
+                }
+            });
+        } catch (Throwable t) {
+            // 这里出问题时全局 handler 未必能兜住(比如异常发生在 dialog 弹出的瞬间),
+            // 立刻把现场复制到剪贴板,别让用户对着白屏干瞪眼。
+            copyCrashToClipboard(t);
+        }
+    }
+
+    /**
+     * 把异常现场复制到剪贴板并提示用户。
+     */
+    private void copyCrashToClipboard(Throwable t) {
+        try {
+            String report = CrashReporter.describe(this, t);
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("NotePlus异常", report));
             }
-            if (goalPanel != null) {
-                goalPanel.refresh();
-            }
-        });
+            Toast.makeText(this, "出错了,异常信息已复制到剪贴板", Toast.LENGTH_LONG).show();
+        } catch (Throwable ignored) {
+            Toast.makeText(this, "出错了:" + t.getMessage(), Toast.LENGTH_LONG).show();
+        }
+        t.printStackTrace();
     }
 
     /**
@@ -3497,6 +3522,16 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         // 提醒设置按钮
         Button buttonReminderSettings = settingsView.findViewById(R.id.buttonReminderSettings);
         buttonReminderSettings.setOnClickListener(v -> showReminderSettingsDialog());
+
+        // 复制崩溃日志按钮 —— 把上次崩溃的现场复制到剪贴板
+        Button buttonCopyCrashLog = settingsView.findViewById(R.id.buttonCopyCrashLog);
+        buttonCopyCrashLog.setOnClickListener(v -> {
+            if (CrashReporter.copyLastCrashReportToClipboard(this)) {
+                Toast.makeText(this, "崩溃日志已复制到剪贴板", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "没有找到崩溃日志", Toast.LENGTH_SHORT).show();
+            }
+        });
 
         // 保存按钮
         builder.setPositiveButton("保存", (dialog, which) -> {

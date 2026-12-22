@@ -165,5 +165,13 @@
             android:text="提醒设置"
             android:layout_marginBottom="8dp" />
 
+        <!-- 复制崩溃日志:手机上的崩溃靠这个把现场交出来(不用连电脑看 logcat) -->
+        <Button
+            android:id="@+id/buttonCopyCrashLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="复制崩溃日志"
+            android:layout_marginBottom="8dp" />
+
     </LinearLayout>
 </ScrollView>
