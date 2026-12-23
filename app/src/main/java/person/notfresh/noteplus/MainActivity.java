@@ -554,7 +554,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         inputContainer = findViewById(R.id.inputContainer);
         timeRangeContainer = findViewById(R.id.timeRangeContainer);
         costContainer = findViewById(R.id.costContainer);
-        btnToggleCost = findViewById(R.id.btnToggleCost);
         tagContainer = findViewById(R.id.tagContainer);
 
         if (searchResultListView != null) {
@@ -3296,9 +3295,6 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     // ==================== 目标 ====================
 
     /**
-     * 初始化输入区上的目标 chip。
-     */
-    /**
      * 「¥ 花费」按钮 —— 临时展开 / 收起花费输入行。
      *
      * <p><b>为什么是临时的</b>:花费输入行挺占地方的,而大多数记录没有花费。
@@ -3355,10 +3351,23 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         btnToggleCost.setText(costRowToggle.buttonLabel());
     }
 
+    /**
+     * 初始化输入区上的目标 chip 与「¥ 花费」按钮。
+     */
     private void initGoalChip() {
         btnPickGoal = findViewById(R.id.btnPickGoal);
         goalChipSelected = findViewById(R.id.goalChipSelected);
         btnClearGoal = findViewById(R.id.btnClearGoal);
+        // 「¥ 花费」按钮的 findViewById 放在这儿 —— 按钮的赋值和它的初始化待在一处,
+        // 不依赖别处的调用顺序(1.9 启动崩溃就是顺序反了)。
+        btnToggleCost = findViewById(R.id.btnToggleCost);
+        // 控件为 null 时直接跳过绑定 —— 布局被改过或者初始化顺序变了,
+        // 也不该让整个 app 起不来(1.9 就是这里 NPE 白屏的)。
+        if (btnPickGoal == null || goalChipSelected == null
+                || btnClearGoal == null || btnToggleCost == null) {
+            android.util.Log.w("MainActivity", "目标/花费控件缺失,跳过初始化");
+            return;
+        }
 
         btnPickGoal.setOnClickListener(v -> showGoalPickerForInput());
         // 「¥ 花费」—— 临时展开 / 收起花费输入行

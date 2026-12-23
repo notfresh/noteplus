@@ -1,5 +1,18 @@
 # 版本号
 
+## v1.10
+
+- **修复 1.9 启动即崩(白屏)**
+  - 根因:`「¥ 花费」`按钮的 `findViewById` 被放在 `onCreate` 里太靠后的位置,
+    而 `initGoalChip()` 早就调用完了 —— 按钮拿到 null,`setOnClickListener` 直接 NPE
+  - 修法:按钮的赋值和它的初始化放回同一个方法,不再依赖调用顺序
+  - 顺手加了 null 守卫:万一布局再变,也不会整个 app 起不来
+- 新增两套静态自检(跑在单元测试里,不用装到手机上也能发现)
+  - `InitOrderAuditTest`:按 onCreate 的语句顺序扫,查「调用某方法时字段还没赋值」
+  - `CostButtonWiringTest`:查「¥ 花费」按钮的赋值和使用是不是在同一方法里」
+  - 这两套自检都用「先注入 bug、再确认能抓到」的方式验证过,不是摆设
+- 修掉 `ImportExportManager.java` 里混用的行尾(CRLF 和裸 LF 混着)
+
 ## v1.9
 
 - 花费输入行改成「临时展开」
