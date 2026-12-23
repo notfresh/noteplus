@@ -150,13 +150,17 @@
 
         </LinearLayout>
 
-        <!-- 花费输入布局（独立容器，不受时间区间隐藏影响） -->
+        <!--
+            花费输入布局(独立容器,不受时间区间隐藏影响)。
+            默认收起 —— 这一行挺占地方的,需要时用「¥ 花费」按钮临时展开。
+        -->
         <LinearLayout
             android:id="@+id/costContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="8dp">
+            android:padding="8dp"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="wrap_content"
@@ -231,6 +235,22 @@
                     android:minWidth="0dp"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp" />
+
+                <!--
+                    花费按钮:点了临时展开花费输入行,再点收起。
+                    花费行默认是收起的 —— 平时不占地方,记有花钱的账时才拉出来。
+                -->
+                <Button
+                    android:id="@+id/btnToggleCost"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="6dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="¥ 花费"
+                    android:textSize="13sp" />
 
                 <!--
                     选目标按钮:和「添加标签」同一行,不另起一行。

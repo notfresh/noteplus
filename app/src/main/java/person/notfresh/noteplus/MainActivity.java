@@ -111,6 +111,7 @@ import person.notfresh.noteplus.core.model.Comment;
 
 import person.notfresh.noteplus.util.NotificationHelper;
 import person.notfresh.noteplus.util.CrashReporter;
+import person.notfresh.noteplus.util.CostRowToggle;
 import person.notfresh.noteplus.util.ReminderScheduler;
 import person.notfresh.noteplus.util.SearchIndexInitWorker;
 import person.notfresh.noteplus.util.StringUtil;
@@ -284,6 +285,10 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     private View inputContainer;       // 输入框+保存按钮那一行
     private View timeRangeContainer;   // 时间区间容器
     private View costContainer;        // 花费容器
+    /** 「¥ 花费」按钮 —— 临时展开 / 收起花费输入行。 */
+    private Button btnToggleCost;
+    /** 花费行的展开状态(临时状态,不落盘)。 */
+    private final CostRowToggle costRowToggle = new CostRowToggle();
     private View tagContainer;         // 标签容器
 
 
@@ -549,6 +554,7 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         inputContainer = findViewById(R.id.inputContainer);
         timeRangeContainer = findViewById(R.id.timeRangeContainer);
         costContainer = findViewById(R.id.costContainer);
+        btnToggleCost = findViewById(R.id.btnToggleCost);
         tagContainer = findViewById(R.id.tagContainer);
 
         if (searchResultListView != null) {
@@ -944,13 +950,12 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     private void loadSettings() {
         // 加载花费显示设置
         showCost = Boolean.parseBoolean(dbHelper.getSetting(NoteDbHelper.KEY_COST_DISPLAY, "true"));
-        
-        // 根据设置决定是否显示花费输入框
-        if (!showCost) {
-            findViewById(R.id.costContainer).setVisibility(View.GONE);
-        } else {
-            findViewById(R.id.costContainer).setVisibility(View.VISIBLE);
+        // 花费输入行不再由这个开关控制 —— 它现在由「¥ 花费」按钮临时展开/收起。
+        // showCost 仍然管两件事:列表里显不显示 [¥xx]、评论弹窗里给不给花费输入框。
+        if (costContainer != null) {
+            costContainer.setVisibility(costRowToggle.isExpanded() ? View.VISIBLE : View.GONE);
         }
+        updateToggleCostButton();
         
         // 加载时间区间显示设置
         showTimeRange = Boolean.parseBoolean(dbHelper.getSetting(NoteDbHelper.KEY_TIME_RANGE_DISPLAY, "false"));
@@ -998,6 +1003,8 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         String costRequired = dbHelper.getSetting(NoteDbHelper.KEY_COST_REQUIRED, "false");
         String costText = costEditText.getText().toString().trim();
         if (Boolean.parseBoolean(costRequired) && costText.isEmpty()) {
+            // 花费行默认是收起的 —— 先把它拉出来,再提示,不然用户看不见要填哪
+            expandCostRow();
             Toast.makeText(this, "请输入花费金额", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -1128,6 +1135,8 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         endCalendar = Calendar.getInstance();
         hasTimeRange = false;
         costEditText.setText(""); // 清空花费输入框
+        // 花费行收起 —— 这次记完了,下一次从头来(临时状态,不落盘)
+        collapseCostRow();
         
         // 清空选中标签
         selectedTags.clear();
@@ -1669,7 +1678,7 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
             timeRangeContainer.setVisibility(showTimeRange ? View.VISIBLE : View.GONE);
         }
         if (costContainer != null) {
-            costContainer.setVisibility(showCost ? View.VISIBLE : View.GONE);
+            costContainer.setVisibility(costRowToggle.isExpanded() ? View.VISIBLE : View.GONE);
         }
         if (tagContainer != null) {
             tagContainer.setVisibility(View.VISIBLE);
@@ -3289,12 +3298,72 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
     /**
      * 初始化输入区上的目标 chip。
      */
+    /**
+     * 「¥ 花费」按钮 —— 临时展开 / 收起花费输入行。
+     *
+     * <p><b>为什么是临时的</b>:花费输入行挺占地方的,而大多数记录没有花费。
+     * 平时收起,真有花钱的账时点一下拉出来,记完保存又自动收回去。
+     *
+     * <p>这跟项目设置里的「显示花费」是两层东西:
+     * <ul>
+     *   <li>项目级「显示花费」:决定这个项目<b>用不用</b>花费(列表里显不显示 [¥xx])</li>
+     *   <li>本按钮:决定<b>这一次</b>要不要输入花费</li>
+     * </ul>
+     */
+    private void toggleCostRow() {
+        if (costContainer == null) {
+            return;
+        }
+        boolean expanded = costRowToggle.toggle();
+        costContainer.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        updateToggleCostButton();
+        // 展开时把焦点交给输入框,省得再点一下
+        if (expanded && costEditText != null) {
+            costEditText.requestFocus();
+        }
+    }
+
+    /**
+     * 收起花费行(保存后调用 —— 这次记完了,下一次从头来)。
+     */
+    private void collapseCostRow() {
+        costRowToggle.collapse();
+        if (costContainer != null) {
+            costContainer.setVisibility(View.GONE);
+        }
+        updateToggleCostButton();
+    }
+
+    /**
+     * 展开花费行(保存时被"花费必填"拦住时调用)。
+     */
+    private void expandCostRow() {
+        costRowToggle.expand();
+        if (costContainer != null) {
+            costContainer.setVisibility(View.VISIBLE);
+        }
+        updateToggleCostButton();
+    }
+
+    /**
+     * 按钮文案跟着状态走:收起时写"¥ 花费",展开时写"收起花费"。
+     */
+    private void updateToggleCostButton() {
+        if (btnToggleCost == null) {
+            return;
+        }
+        btnToggleCost.setText(costRowToggle.buttonLabel());
+    }
+
     private void initGoalChip() {
         btnPickGoal = findViewById(R.id.btnPickGoal);
         goalChipSelected = findViewById(R.id.goalChipSelected);
         btnClearGoal = findViewById(R.id.btnClearGoal);
 
         btnPickGoal.setOnClickListener(v -> showGoalPickerForInput());
+        // 「¥ 花费」—— 临时展开 / 收起花费输入行
+        btnToggleCost.setOnClickListener(v -> toggleCostRow());
+        updateToggleCostButton();
         // 点已选的目标 chip → 也能改选(不用先点「选目标」)
         goalChipSelected.setOnClickListener(v -> showGoalPickerForInput());
         btnClearGoal.setOnClickListener(v -> {
@@ -6027,6 +6096,10 @@ public class MainActivity extends AppCompatActivity implements INoteListCallback
         }
         if (costEditText != null) {
             costEditText.setText(state.costText != null ? state.costText : "");
+            // 草稿里带了花费 → 把行拉出来,否则填好的金额看不见
+            if (costEditText.getText().length() > 0) {
+                expandCostRow();
+            }
         }
 
         hasTimeRange = state.hasTimeRange;

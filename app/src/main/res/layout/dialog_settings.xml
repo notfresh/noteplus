@@ -67,7 +67,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="显示花费" />
+            android:text="在记录里显示花费金额" />
 
         <Switch
             android:id="@+id/switchCostDisplay"
